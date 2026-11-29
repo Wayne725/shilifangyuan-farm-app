@@ -13,6 +13,7 @@ from email_validator import EmailNotValidError, validate_email
 
 from ..config import Settings
 from .common import IntegrationConfigurationError, IntegrationError, IntegrationResponseError
+from .line_messaging import friendship_status
 from .tls import create_tls_context
 
 
@@ -21,6 +22,7 @@ class LineProfile:
     subject: str
     display_name: str
     email: str | None
+    friend: bool | None = None
 
 
 class LineLoginClient:
@@ -51,7 +53,13 @@ class LineLoginClient:
             "redirect_uri": self.settings.line_login_redirect_uri,
             "state": state, "nonce": nonce, "scope": self.settings.line_login_scope,
             "code_challenge": challenge, "code_challenge_method": "S256",
+            **({"bot_prompt": self.bot_prompt} if self.bot_prompt else {}),
         })
+
+    @property
+    def bot_prompt(self) -> str:
+        value = self.settings.line_login_bot_prompt.strip()
+        return value if value in {"normal", "aggressive"} else ""
 
     async def _post(self, path: str, data: dict[str, str]) -> dict[str, Any]:
         try:
@@ -103,4 +111,6 @@ class LineLoginClient:
             except EmailNotValidError:
                 pass
         name = str(profile.get("name") or "LINE使用者").strip()[:80] or "LINE使用者"
-        return LineProfile(profile["sub"], name, email)
+        access_token = token.get("access_token")
+        friend = await friendship_status(access_token) if self.bot_prompt and isinstance(access_token, str) and access_token else None
+        return LineProfile(profile["sub"], name, email, friend)

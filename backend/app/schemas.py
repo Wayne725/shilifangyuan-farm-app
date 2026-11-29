@@ -2151,11 +2151,21 @@ class MealOrderSearchFilters(BaseModel):
         return self
 
 
+class MealAdminLineMessage(ApiModel):
+    kind: str
+    trigger: str
+    status: str
+    created_at: datetime
+    sent_at: Optional[datetime] = None
+
+
 class MealAdminOrderItem(ApiModel):
     order: MealOrderRead
     customer_name: str
     customer_email: str
     meal_period: Optional[str] = None
+    line_status: str = "unlinked"
+    line_last_message: Optional[MealAdminLineMessage] = None
 
 
 class MealAdminOrderPage(ApiModel):

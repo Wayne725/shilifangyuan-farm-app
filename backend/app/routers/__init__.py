@@ -5,6 +5,7 @@ from .photos import photos_router
 from .auth import auth_router
 from .member_lookup import member_lookup_router
 from .line_auth import line_auth_router
+from .line_messaging import line_messaging_router
 from .admin_help import admin_help_router
 from .admin_users import admin_users_router
 from .catalog import catalog_router
@@ -49,6 +50,7 @@ ALL_ROUTERS = [
     auth_router,
     member_lookup_router,
     line_auth_router,
+    line_messaging_router,
     admin_users_router,
     catalog_router,
     membership_router,

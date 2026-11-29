@@ -52,3 +52,13 @@ export function LineAccountLink({ userId, emailVerified, hasEmail = true }: { us
     {status.isError && <p className="form-error">{status.error.message}</p>}
   </section>;
 }
+
+export function LineReminderOptIn() {
+  const status = useQuery({ queryKey: ["line-login-status", "link"], queryFn: () => apiFetch<LineStatus>("/v1/auth/line/status"), retry: false });
+  if (!status.data?.ready || status.data.linked) return null;
+  return <section className="line-reminder-opt-in" aria-label="LINE付款與取餐提醒">
+    <h3>用 LINE 接收付款與取餐提醒</h3>
+    <p>連結 LINE 並加入官方帳號好友後，取餐當天會用 LINE 提醒你付款與取餐。已選的餐點會保留。</p>
+    <LineLoginButton mode="link" consentText="我要用 LINE 接收提醒，並同意LINE登入資料使用說明。" />
+  </section>;
+}

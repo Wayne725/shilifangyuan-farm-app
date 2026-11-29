@@ -104,6 +104,9 @@ class Settings(BaseSettings):
     line_login_channel_secret: str = ""
     line_login_redirect_uri: str = ""
     line_login_scope: str = "openid profile email"
+    line_login_bot_prompt: str = ""
+    line_messaging_channel_access_token: str = ""
+    line_messaging_channel_secret: str = ""
     payment_provider: str = "ecpay"
     payment_legacy_return_enabled: bool = True
     ecpay_payment_merchant_id: str = ""

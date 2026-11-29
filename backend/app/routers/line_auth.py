@@ -232,6 +232,12 @@ async def _prepare_member_registration(account: User, record: LineOAuthState, se
         raise HTTPException(status_code=503, detail="社員名冊驗證服務尚未完成設定") from exc
 
 
+def _friend_fields(profile: LineProfile) -> dict:
+    if profile.friend is None:
+        return {}
+    return {"line_friend": profile.friend, "line_friend_checked_at": datetime.now(timezone.utc)}
+
+
 async def _create_account(profile: LineProfile, email: str | None, record: LineOAuthState,
     session: AsyncSession) -> User:
     if email and await session.scalar(select(User.id).where(User.email == email)) is not None:
@@ -244,7 +250,7 @@ async def _create_account(profile: LineProfile, email: str | None, record: LineO
     session.add(ExternalIdentity(user_id=user.id, provider="line", subject=profile.subject,
         registration_intent=record.registration_intent,
         data_consent_version=record.data_consent_version,
-        data_consented_at=record.data_consented_at))
+        data_consented_at=record.data_consented_at, **_friend_fields(profile)))
     await session.flush()
     return user
 
@@ -312,10 +318,13 @@ async def line_callback(body: LineCallback, request: Request, response: Response
             if identity is None:
                 session.add(ExternalIdentity(user_id=user.id, provider="line", subject=profile.subject,
                     registration_intent=record.registration_intent,
-                    data_consent_version=record.data_consent_version, data_consented_at=record.data_consented_at))
+                    data_consent_version=record.data_consent_version, data_consented_at=record.data_consented_at,
+                    **_friend_fields(profile)))
             else:
                 identity.data_consent_version = record.data_consent_version
                 identity.data_consented_at = record.data_consented_at
+                for key, value in _friend_fields(profile).items():
+                    setattr(identity, key, value)
             await session.commit()
             _clear_flow(response, settings)
             return {"status": "linked", "return_to": record.return_to, "message": "LINE已連結原帳號，下次可直接使用LINE登入"}
@@ -327,6 +336,8 @@ async def line_callback(body: LineCallback, request: Request, response: Response
             account.display_name = profile.display_name
             identity.data_consent_version = record.data_consent_version
             identity.data_consented_at = record.data_consented_at
+            for key, value in _friend_fields(profile).items():
+                setattr(identity, key, value)
             return_to = await _prepare_member_registration(account, record, session, settings)
             return await _sign_in(
                 account, record, session, request, response, settings, browser_login, return_to=return_to,
