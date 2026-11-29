@@ -55,11 +55,20 @@ def wrap_text(value: object, width: int) -> list[str]:
     return lines
 
 
+def taller_tags(value: object, tags: tuple[str, ...]) -> tuple[str, ...]:
+    """Print every text line at double height unless it already sets a size; separators stay thin to save paper."""
+    if any(tag in {"CB", "B", "W", "L"} for tag in tags) or not str(value).strip("-"):
+        return tags
+    align = tuple(tag for tag in tags if tag in {"C", "RIGHT"})
+    return (*align, "L", *(tag for tag in tags if tag not in {"C", "RIGHT"}))
+
+
 def format_receipt(snapshot: dict, *, width: int = 32) -> str:
     titles = {"order": "便當訂餐單", "cancellation": "取消通知", "amendment": "數量修訂單", "reference": "訂單紀錄單"}
     lines: list[str] = []
 
     def add(value: object, *tags: str) -> None:
+        tags = taller_tags(value, tags)
         line_width = width // 2 if any(tag in {"CB", "B", "W"} for tag in tags) else width
         for line in wrap_text(value, line_width):
             for tag in reversed(tags):

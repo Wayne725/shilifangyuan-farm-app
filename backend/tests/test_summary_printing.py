@@ -511,3 +511,10 @@ async def test_damaged_summary_metadata_still_exposes_original_page_history(summ
     assert len(await jobs(context)) == 2
     await context.session.refresh(old_job)
     assert old_job.snapshot == snapshot and old_job.attempts == 0
+
+
+def test_summary_text_lines_print_at_double_height():
+    pages = format_summary_pages(report(3), generated_at="2030-01-02 12:00:00", request_id=str(uuid4()))
+    lines = [line for page in pages for line in page.split("<BR>") if line.strip("-")]
+    assert lines and all(any(tag in line for tag in ("<L>", "<CB>")) for line in lines)
+    assert "<C><L>十里方圓 合作社</L></C>" in pages[0] and "<CB>訂單彙總</CB>" in pages[0]

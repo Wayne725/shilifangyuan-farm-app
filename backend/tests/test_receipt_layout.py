@@ -86,3 +86,11 @@ def test_adjusted_total_keeps_item_amounts_and_final_order_total_distinct():
 def test_unparsed_pickup_time_keeps_original_text_in_large_bold():
     content = format_receipt(sample_receipt(pickup_at="未指定"))
     assert "<CB><BOLD>取餐：未指定</BOLD></CB>" in content
+
+
+@pytest.mark.parametrize("kind", ["order", "amendment", "cancellation"])
+def test_every_receipt_text_line_prints_at_double_height(kind):
+    content = format_receipt(sample_receipt(kind=kind, quantity_changes=[{"name": "香烤雞腿便當", "before": 1, "after": 2}]))
+    lines = [line for line in content.split("<BR>") if line.strip("-")]
+    assert lines and all(any(tag in line for tag in ("<L>", "<CB>")) for line in lines)
+    assert "-" * 32 in content.split("<BR>")

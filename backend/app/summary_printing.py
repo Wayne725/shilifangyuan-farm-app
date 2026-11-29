@@ -14,7 +14,7 @@ from .config import Settings
 from .integrations.feie import FeieError, configured_region
 from .models import PrintJob
 from .order_summary import SUMMARY_FORMAT_VERSION, OrderSummaryFilters, build_print_summary
-from .printing import printer_fingerprint, receipt_time, wrap_text
+from .printing import printer_fingerprint, receipt_time, taller_tags, wrap_text
 
 
 MAX_SUMMARY_PAGES = 50
@@ -37,8 +37,13 @@ def summary_fingerprint(report: dict, settings: Settings, *, format_version: int
 
 
 def _lines(value: object, width: int, tag: str | None = None) -> list[str]:
-    return [f"<{tag}>{line}</{tag}>" if tag else line
-            for line in wrap_text(value, width // 2 if tag in {"CB", "B", "W"} else width)]
+    tags = taller_tags(value, (tag,) if tag else ())
+    result = []
+    for line in wrap_text(value, width // 2 if tag in {"CB", "B", "W"} else width):
+        for name in reversed(tags):
+            line = f"<{name}>{line}</{name}>"
+        result.append(line)
+    return result
 
 
 def _variant_label(options: list[str]) -> str:
