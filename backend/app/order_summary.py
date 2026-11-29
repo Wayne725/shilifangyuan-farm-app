@@ -11,7 +11,7 @@ from .meal_schedules import TAIPEI
 from .order_categories import OrderCategory, order_category_condition
 from .models import (
     FulfillmentState, FulfillmentStatus, MealEventOffering, Order, OrderFulfillment,
-    OrderItem, OrderItemOption, PaymentMethod, PaymentStatus, Product,
+    OrderItem, OrderItemOption, PaymentMethod, PaymentStatus, Product, SalesChannel,
 )
 
 
@@ -26,7 +26,7 @@ class OrderSummaryFilters(BaseModel):
     date_basis: Literal["order", "pickup"] = "order"
     sales_channel: Literal["all", "meal_preorder", "regular", "group"] = "all"
     order_category: OrderCategory = "all"
-    status: Literal["active", "paid", "pending", "inactive", "all"] = "active"
+    status: Literal["kitchen", "active", "paid", "pending", "inactive", "all"] = "active"
     include_unpaid_business: bool = False
     search: str = Field(default="", max_length=100)
     category: str = Field(default="", max_length=100)
@@ -57,6 +57,16 @@ def print_summary_filters(filters: OrderSummaryFilters, *, format_version: int =
     if not values["include_unpaid_business"]:
         values.pop("include_unpaid_business")
     return values
+
+
+def _kitchen_condition(include_unpaid_business: bool):
+    allowed = and_(Order.payment_status == PaymentStatus.PAID, Order.paid_at.is_not(None))
+    if include_unpaid_business:
+        allowed = or_(allowed, and_(Order.meal_booking_type == "business",
+            Order.payment_method.in_({PaymentMethod.ONLINE, PaymentMethod.CASH_ON_PICKUP}),
+            Order.payment_status == PaymentStatus.PENDING,
+            OrderFulfillment.status.in_([FulfillmentState.PENDING_CONFIRMATION, FulfillmentState.PREPARING, FulfillmentState.READY_FOR_PICKUP])))
+    return allowed
 
 
 def _summary_lines(filters: OrderSummaryFilters, *, confirmed_paid: bool = False):
@@ -100,24 +110,22 @@ def _summary_lines(filters: OrderSummaryFilters, *, confirmed_paid: bool = False
         OrderItem.quantity.label("quantity"), category.label("category"),
         source_kind.label("source_kind"), source_id.label("source_id"), state.label("state"),
         Order.meal_booking_type.label("meal_booking_type"),
-        case((Order.meal_booking_type == "business", state), else_="all").label("payment_status"),
+        case((Order.meal_booking_type == "business", state),
+             (and_(Order.sales_channel == SalesChannel.MEAL_PREORDER, state != "paid"), state),
+             else_="all").label("payment_status"),
     ).select_from(OrderItem).join(Order, Order.id == OrderItem.order_id).outerjoin(
         OrderFulfillment, OrderFulfillment.order_id == Order.id,
     ).outerjoin(Product, Product.id == OrderItem.source_product_id).outerjoin(
         MealEventOffering, MealEventOffering.id == OrderItem.source_meal_offering_id,
     ).where(date_column >= start, date_column < end, order_category_condition(filters.order_category))
     if confirmed_paid:
-        payment_allowed = and_(Order.payment_status == PaymentStatus.PAID, Order.paid_at.is_not(None))
-        if filters.include_unpaid_business:
-            payment_allowed = or_(payment_allowed, and_(Order.meal_booking_type == "business",
-                Order.payment_method.in_({PaymentMethod.ONLINE, PaymentMethod.CASH_ON_PICKUP}),
-                Order.payment_status == PaymentStatus.PENDING,
-                OrderFulfillment.status.in_([FulfillmentState.PENDING_CONFIRMATION, FulfillmentState.PREPARING, FulfillmentState.READY_FOR_PICKUP])))
-        query = query.where(active, payment_allowed)
+        query = query.where(active, _kitchen_condition(filters.include_unpaid_business))
     if filters.sales_channel != "all":
         query = query.where(Order.sales_channel == filters.sales_channel)
     if filters.status == "active":
         query = query.where(active)
+    elif filters.status == "kitchen":
+        query = query.where(active, _kitchen_condition(True))
     elif filters.status != "all" and not (confirmed_paid and filters.include_unpaid_business and filters.status == "paid"):
         query = query.where(state == filters.status)
     if filters.search:

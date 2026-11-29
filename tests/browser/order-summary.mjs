@@ -35,7 +35,8 @@ function summarize(query, source = rows) {
     && (filters.date_basis === 'pickup' ? row.pickup_on : row.created_on) <= filters.ends_on
     && (filters.sales_channel === 'all' || row.sales_channel === filters.sales_channel)
     && (filters.order_category === 'all' || (filters.order_category === 'meal' ? row.sales_channel === 'meal_preorder' : row.sales_channel !== 'meal_preorder'))
-    && (filters.status === 'all' || (filters.status === 'active' ? row.state !== 'inactive' : row.state === filters.status))
+    && (filters.status === 'all' || (filters.status === 'active' ? row.state !== 'inactive'
+      : filters.status === 'kitchen' ? row.state === 'paid' || (row.booking === 'business' && row.state === 'pending') : row.state === filters.status))
     && row.name.includes(filters.search));
   const selected = matching.filter((row) => !filters.category || row.category === filters.category);
   const count_orders = (items) => new Set(items.map((row) => row.order_id)).size;
@@ -45,7 +46,9 @@ function summarize(query, source = rows) {
     return { [field]: value, order_count: count_orders(items), quantity: quantity(items) };
   });
   const products = selected.toSorted((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name))
-    .map(({ key, sales_channel, category, name, unit, quantity }) => ({ key, sales_channel, category, name, unit, quantity, order_count: 1 }));
+    .map(({ key, sales_channel, category, name, unit, quantity, booking, state }) => ({ key, sales_channel, category, name, unit, quantity, order_count: 1,
+      meal_booking_type: booking === 'business' ? 'business' : 'standard',
+      payment_status: booking === 'business' || (sales_channel === 'meal_preorder' && state !== 'paid') ? state : 'all' }));
   const limit = Number(query.limit || 25), offset = Number(query.offset || 0);
   return {
     ...filters,
@@ -154,7 +157,7 @@ for (const width of [882, 390]) {
     assert.equal(new URL(page.url()).searchParams.get('section'), 'summary');
     assert.equal(await page.getByRole('navigation', { name: '訂單營運子頁面', exact: true }).getByRole('link', { name: '訂單彙整', exact: true }).getAttribute('aria-current'), 'page');
     assert.equal(state.summaries[0].query.sales_channel, 'all');
-    assert.equal(state.summaries[0].query.status, 'active');
+    assert.equal(state.summaries[0].query.status, 'kitchen');
     assert.equal(state.summaries[0].query.order_category, 'meal');
     assert.equal(state.summaries[0].query.date_basis, 'pickup');
     await verify_summary(page, state.summaries.at(-1).report.summary);
@@ -378,6 +381,42 @@ test('便當用日期卡片選取餐日，查詢可改下單日期；有效訂�
   assert.equal(await summary.getByRole('combobox', { name: '日期類型', exact: true }).count(), 0);
   assert.equal(await summary.getByLabel('取餐日期起（台灣）', { exact: true }).count(), 0);
   assert.equal(await page.locator('dl[aria-label="有效訂單分類"]').count(), 0);
+  await verify_read_only(page, state);
+});
+
+test('便當有效訂單與廚房單同條件，個人未付款只在其他狀態出現並另外標示', { timeout: 30000 }, async (t) => {
+  const meal = rows.find((row) => row.key === 'meal');
+  const { page, state } = await fixture(t, { width: 882, summaryRows: [
+    { ...meal, key: 'paid', order_id: 'paid', name: '谷香雞', quantity: 14 },
+    { ...meal, key: 'unpaid', order_id: 'unpaid', name: '谷香雞', quantity: 5, state: 'pending' },
+    { ...meal, key: 'business', order_id: 'business', name: '谷香雞', quantity: 3, state: 'pending', booking: 'business' },
+  ] });
+  await page.goto(`${base}/admin?section=summary`);
+  await wait_for_summary(page);
+  const summary = page.getByRole('region', { name: '訂單品項彙整', exact: true });
+  const status = summary.getByRole('combobox', { name: '訂單狀態', exact: true });
+  const products = page.getByRole('region', { name: '商品明細表格', exact: true });
+  assert.equal(state.summaries.at(-1).query.status, 'kitchen');
+  assert.deepEqual(await status.locator('option').allTextContents(), ['有效訂單（已付款＋會餐）', '已付款', '待付款', '取消／失效／退款', '全部訂單']);
+  await page.getByText('便當訂單 · 有效訂單（已付款＋會餐）', { exact: true }).waitFor();
+  await verify_summary(page, { order_count: 2, quantity: 17, product_count: 2 });
+  assert.deepEqual(await products.locator('tbody th').allTextContents(), ['谷香雞', '谷香雞會餐 · 未付款']);
+
+  const categories = summary.getByRole('group', { name: '訂單分類', exact: true });
+  await categories.getByRole('button', { name: '一般訂單', exact: true }).click();
+  await wait_for_summary(page);
+  assert.equal(state.summaries.at(-1).query.status, 'active');
+  assert.equal((await status.locator('option').allTextContents())[0], '有效訂單');
+  await categories.getByRole('button', { name: '便當訂單', exact: true }).click();
+  await page.getByText('便當訂單 · 有效訂單（已付款＋會餐）', { exact: true }).waitFor();
+  assert.equal(await status.inputValue(), 'kitchen');
+
+  await status.selectOption('all');
+  await summary.getByRole('button', { name: '查詢', exact: true }).click();
+  await wait_for_summary(page);
+  assert.equal(state.summaries.at(-1).query.status, 'all');
+  await verify_summary(page, { order_count: 3, quantity: 22, product_count: 3 });
+  assert.deepEqual(await products.locator('tbody th').allTextContents(), ['谷香雞', '谷香雞未付款', '谷香雞會餐 · 未付款']);
   await verify_read_only(page, state);
 });
 

@@ -12,7 +12,7 @@ from app.models import (
     Order, OrderFulfillment, OrderItem, OrderItemOption, OrderKind, PaymentAttempt,
     PaymentMethod, PaymentStatus, Product, Refund, RefundStatus, SalesChannel, TaxType, User, UserRole,
 )
-from app.order_summary import OrderSummaryFilters, _summary_lines
+from app.order_summary import OrderSummaryFilters, _summary_lines, build_print_summary
 from app.routers import ALL_ROUTERS
 from app.routers.order_summary import order_summary_router
 from tests.support import api_test_context, auth_headers, make_test_settings
@@ -246,6 +246,43 @@ async def test_active_orders_split_into_business_and_paid_personal(summary_conte
     assert (paid["business_order_count"], paid["personal_paid_order_count"]) == (1, 1)
     inactive = (await read(c, status="inactive"))["summary"]
     assert (inactive["business_order_count"], inactive["personal_paid_order_count"]) == (0, 0)
+
+
+async def test_meal_kitchen_status_matches_print_scope_and_flags_unpaid_personal_rows(summary_context):
+    c = summary_context
+    offering = c.offerings[0]
+
+    def meal(label, payment, *, business=False):
+        order = add_order(c, label, [line(1, offering=offering)], channel=SalesChannel.MEAL_PREORDER, payment=payment)
+        order.paid_at = NOW if payment == PaymentStatus.PAID else None
+        if business:
+            order.meal_booking_type = "business"
+            order.payment_method = PaymentMethod.CASH_ON_PICKUP
+            order.invoice_buyer_type = InvoiceBuyerType.COMPANY
+            order.invoice_handling = "pickup_day"
+            order.invoice_issue_after = NOW
+            order.invoice_buyer_tax_id = "12345678"
+            order.invoice_buyer_name = "測試公司"
+
+    meal("BIZ-PAID", PaymentStatus.PAID, business=True)
+    meal("BIZ-CASH", PaymentStatus.PENDING, business=True)
+    meal("SOLO-PAID", PaymentStatus.PAID)
+    meal("SOLO-PENDING", PaymentStatus.PENDING)
+    await c.session.commit()
+
+    kitchen = await read(c, order_category="meal", status="kitchen")
+    assert (kitchen["summary"]["order_count"], kitchen["summary"]["quantity"]) == (3, 3)
+    assert (kitchen["summary"]["business_order_count"], kitchen["summary"]["personal_paid_order_count"]) == (2, 1)
+    assert {(row["meal_booking_type"], row["payment_status"]) for row in kitchen["products"]["items"]} == {
+        ("business", "paid"), ("business", "pending"), ("standard", "all")}
+    printed = await build_print_summary(c.session, OrderSummaryFilters(**PARAMS, order_category="meal"))
+    assert printed["summary"]["order_count"] == kitchen["summary"]["order_count"]
+    assert printed["summary"]["quantity"] == kitchen["summary"]["quantity"]
+
+    active = await read(c, order_category="meal", status="active")
+    assert active["summary"]["order_count"] == 4
+    assert {(row["meal_booking_type"], row["payment_status"]) for row in active["products"]["items"]} == {
+        ("business", "paid"), ("business", "pending"), ("standard", "all"), ("standard", "pending")}
 
 
 async def test_empty_summary_has_zero_counts_and_arrays(summary_context):
