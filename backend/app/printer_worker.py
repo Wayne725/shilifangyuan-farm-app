@@ -167,6 +167,8 @@ async def process_print_job(settings: Settings, *, factory=SessionLocal, client=
                     snapshot = {key: value for key, value in job.snapshot.items() if key != "customer_phone"}
                     snapshot.update(business_receipt_fields(order))
                     snapshot.update(await payment_snapshot_from_session(session, order))
+                    if order.pickup_number:
+                        snapshot["pickup_number"] = order.pickup_number
                     if not snapshot.get("print_requested_at"):
                         snapshot["print_requested_at"] = receipt_time(now)
                     job.snapshot = snapshot

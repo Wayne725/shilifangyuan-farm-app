@@ -1973,6 +1973,13 @@ class OrderNumberCounter(Base):
     last_value: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
 
+class MealPickupNumberCounter(Base):
+    __tablename__ = "meal_pickup_number_counters"
+
+    service_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    last_number: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
 class Order(Base):
     __tablename__ = "orders"
     __table_args__ = (
@@ -1986,6 +1993,7 @@ class Order(Base):
             name="business_meal_contract",
         ),
         UniqueConstraint("user_id", "client_request_id", name="uq_orders_user_client_request"),
+        UniqueConstraint("pickup_number_date", "pickup_number", name="uq_orders_pickup_number_per_day"),
         CheckConstraint(
             "(customer_kind = 'account' AND user_id IS NOT NULL AND verified_counter_membership_id IS NULL AND verified_counter_roster_entry_id IS NULL) OR "
             "(customer_kind = 'walk_in' AND user_id IS NULL AND sales_channel = 'regular' AND payment_method = 'cash_on_pickup' AND "
@@ -2004,6 +2012,8 @@ class Order(Base):
     group_contract_fingerprint: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     kitchen_note: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     meal_booking_type: Mapped[str] = mapped_column(String(16), default="standard", server_default="standard", index=True)
+    pickup_number: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    pickup_number_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     order_number: Mapped[str] = mapped_column(String(32), unique=True, index=True)
     # Legacy compatibility field; new flows use sales_channel.
     order_kind: Mapped[OrderKind] = mapped_column(

@@ -208,6 +208,7 @@ for (const width of [390, 1280]) {
     await page.getByRole('button', { name: '預訂並前往線上付款', exact: true }).click();
     await page.waitForURL('**/meal-orders?order_id=onsite-order');
     await page.locator('.meal-order-detail').getByText(`訂單編號：${order.order_number}`, { exact: true }).waitFor();
+    assert.equal(await page.locator('.meal-pickup-number-badge').count(), 0, '未付款的一般便當還沒有取餐號碼');
     assert.equal(state.writes[0].body.pickup_location_id, 'west');
     assert.equal(state.writes[0].body.needs_utensils, true);
     assert.equal(state.quotes.at(-1).pickup_location_id, 'west');
@@ -254,11 +255,22 @@ test('390px 後台場次卡隱藏現場付款設定，既有場次仍可檢視',
   if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: `${process.env.BROWSER_ARTIFACT_DIR}/admin-online-meal-390.png`, fullPage: true });
 });
 
+test('390px 已付款便當在我的訂單顯示取餐號碼', async t => {
+  const { page, state } = await fixture(t, 390);
+  state.order = { ...state.order, payment_status: 'paid', pickup_number: 7 };
+  await page.goto(`${base}/meal-orders?order_id=onsite-order`);
+  await page.locator('.meal-order-detail').getByLabel('取餐號碼 7', { exact: true }).waitFor();
+  await page.locator('.order-index').getByText('取餐號碼 7', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+  assert.deepEqual(state.unknown, []); assert.deepEqual(state.errors, []);
+});
+
 test('390px 後台以現金未收篩選並為會餐確認付現', async t => {
   const { page, state } = await fixture(t, 390, true);
-  state.order = { ...state.order, meal_booking_type: 'business', invoice_handling: 'pickup_day', invoice_status: 'not_eligible' };
+  state.order = { ...state.order, meal_booking_type: 'business', invoice_handling: 'pickup_day', invoice_status: 'not_eligible', pickup_number: 3 };
   await page.goto(`${base}/admin/meals?tab=orders&queue=today_business_cash_uncollected`);
   await page.getByText('付款方式：現金・未收', { exact: true }).waitFor();
+  await page.locator('.meal-operation-order').getByText('取餐號碼 3', { exact: true }).waitFor();
   assert.equal(state.lastMealOrderQuery.work_queue, 'today_business_cash_uncollected');
   await page.getByText('更多篩選', { exact: true }).click();
   await page.getByRole('checkbox', { name: '現金未收', exact: true }).check();

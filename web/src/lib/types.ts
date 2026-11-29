@@ -735,6 +735,7 @@ export interface MealOrder {
   pickup_end: string;
   pickup_at?: string | null;
   pickup_code?: string | null;
+  pickup_number?: number | null;
   pickup_qr_payload?: string | null;
   payment_status: string;
   payment_method?: PaymentMethod;

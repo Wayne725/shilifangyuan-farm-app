@@ -678,6 +678,7 @@ function EventPickupOrders({ eventId }: { eventId: string }) {
         onChange={event => setCashUncollected(event.target.checked)} />現金未收</label>}
       {visibleOrders?.length === 0 && <p>{cashUncollected ? "本場沒有待收現金的會餐。" : "本場目前沒有訂單。"}</p>}
       <div className="admin-review-list">{visibleOrders?.map((order) => <article className="admin-record-card" key={order.id}>
+        {order.pickup_number && <p className="meal-pickup-number">取餐號碼 {order.pickup_number}</p>}
         <h4 className="order-number">{order.order_number}</h4>
         <p>{order.customer_name || "—"} · {order.customer_email || "—"} · {order.contact_phone || "未提供電話"}</p>
         <p>付款方式：{mealPaymentMethodLabel(order)}</p>

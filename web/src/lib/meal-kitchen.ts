@@ -18,6 +18,7 @@ export interface KitchenOrder {
   needs_utensils?: boolean;
   pickup_at: string;
   pickup_time_confirmed: boolean;
+  pickup_number?: number | null;
   fulfillment_status: "pending_confirmation" | "preparing" | "ready_for_pickup";
   pending_cancellation?: { reason: string; requested_at: string } | null;
   items: Array<{ name: string; quantity: number; unit: string; options: Array<{ group_name: string; name: string }> }>;

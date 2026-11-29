@@ -60,7 +60,7 @@ async function fixture(t, width) {
         const rows = state.requests.filter((row) => (orderId ? row.order.id === orderId : !search || row.order.order_number.includes(search)) && (url.searchParams.get('review_status') === 'all' || row.request.status === url.searchParams.get('review_status')));
         return route.fulfill({ json: { items: rows, total: rows.length, limit: 30, offset: 0 } });
       }
-      if (path === '/v1/admin/meal-kitchen') return route.fulfill({ json: { items: [{ id: 'A', order_number: 'QUICK-A', customer_name: '測試使用者', location: '合作社', pickup_at: `${date}T11:30:00+08:00`, pickup_time_confirmed: true, fulfillment_status: 'pending_confirmation', pending_cancellation: { reason: '行程更改' }, items: [{ name: '蔬食便當', quantity: 1, unit: '份', options: [] }] }], total: 1, meal_quantity: 1, products: [] } });
+      if (path === '/v1/admin/meal-kitchen') return route.fulfill({ json: { items: [{ id: 'A', order_number: 'QUICK-A', pickup_number: 5, customer_name: '測試使用者', location: '合作社', pickup_at: `${date}T11:30:00+08:00`, pickup_time_confirmed: true, fulfillment_status: 'pending_confirmation', pending_cancellation: { reason: '行程更改' }, items: [{ name: '蔬食便當', quantity: 1, unit: '份', options: [] }] }], total: 1, meal_quantity: 1, products: [] } });
       if (path === '/v1/admin/order-search') { if (state.refunded) retail.payment_status = 'refunded'; return route.fulfill({ json: { items: [retail], total: 1, limit: 12, offset: 0 } }); }
     }
     const review = /^\/v1\/admin\/meal-cancellation-requests\/(request-[AB])\/review$/.exec(path);
@@ -199,6 +199,7 @@ for (const width of [1440, 390]) {
   test(`${width}px 廚房直達單筆退單，重整保留目標，核准兩次點擊零輸入`, async (t) => {
     const { page, state } = await fixture(t, width);
     await page.goto(`${base}/admin/kitchen`);
+    await page.locator('.meal-kitchen-order').getByText('取餐號碼 5', { exact: true }).waitFor();
     await page.getByRole('link', { name: '審核這筆退單', exact: true }).click();
     await page.getByRole('button', { name: '核准退單', exact: true }).waitFor();
     assert.match(page.url(), /tab=cancellations/); assert.match(page.url(), /q=QUICK-A/);
