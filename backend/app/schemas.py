@@ -2092,6 +2092,7 @@ class MealOrderRead(ApiModel):
     pickup_end: datetime
     pickup_at: Optional[datetime] = None
     pickup_code: Optional[str]
+    pickup_number: Optional[int] = None
     pickup_qr_payload: Optional[str]
     payment_status: PaymentStatus
     invoice_status: InvoiceStatus

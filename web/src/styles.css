@@ -8724,3 +8724,37 @@ html[data-text-size="large"] { font-size: 20px; }
 
 .campaign-quantity-summary { display: grid; width: 100%; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 1rem; margin: 0 0 1rem; }
 .campaign-quantity-summary dd { margin: .35rem 0 0; font-size: 1.15rem; }
+
+.meal-pickup-number {
+  margin: 0 0 4px;
+  color: var(--moss-dark);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.meal-pickup-number-badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 6px 14px;
+  color: var(--moss-dark);
+  border: 2px solid var(--moss-dark);
+  border-radius: 4px;
+}
+
+.meal-pickup-number-badge span {
+  font-size: 1rem;
+}
+
+.meal-pickup-number-badge strong {
+  font-size: 2rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.meal-kitchen-ticket-number {
+  margin: 4px 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+}

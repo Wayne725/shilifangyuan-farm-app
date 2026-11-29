@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .business_meals import business_payment_blocked_reason, business_payment_window, is_business_meal
 from .config import Settings
 from .invoice_timing import invoice_handling, pickup_invoice_due, cancel_unissued_invoice_jobs
+from .meal_pickup_numbers import assign_pickup_number
 from .models import (
     AdminAudit, FulfillmentState, FulfillmentStatus, InventoryReservation,
     MealEvent, MealEventOffering, MealEventStatus, Order, PaymentAttempt,
@@ -139,6 +140,7 @@ async def confirm_cash_payment(
         reservation.payment_attempt = attempt
     order.payment_status = PaymentStatus.PAID
     order.paid_at = now
+    await assign_pickup_number(session, order)
     if invoice_handling(order) == "external":
         order.invoice_status = InvoiceStatus.EXTERNAL
     else:

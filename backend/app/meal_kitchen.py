@@ -48,7 +48,8 @@ def kitchen_order_read(order: Order, settings: Settings):
     pending = next((row for row in order.cancellation_requests if row.status == "pending"), None)
     pickup_at = order.fulfillment.pickup_at or order.meal_event.pickup_starts_at
     return {
-        "id": order.id, "order_number": order.order_number, "customer_name": order.user.display_name,
+        "id": order.id, "order_number": order.order_number, "pickup_number": order.pickup_number,
+        "customer_name": order.user.display_name,
         "contact_phone": decrypt_contact_phone(order.fulfillment.recipient_phone_encrypted,
             f"order-fulfillment:{order.fulfillment.id}:recipient_phone", settings),
         "kitchen_note": order.kitchen_note,

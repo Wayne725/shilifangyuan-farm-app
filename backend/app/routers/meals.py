@@ -25,6 +25,7 @@ from ..config import Settings, get_settings
 from ..integrations.pii_crypto import pii_cipher_from_settings
 from ..integrations.common import IntegrationError
 from ..invoice_tax_summary import invoice_tax_summary
+from ..meal_pickup_numbers import assign_pickup_number
 from ..database import get_session
 from ..account_profiles import account_phone, set_account_phone
 from ..audited_changes import audit_changes
@@ -462,6 +463,7 @@ async def _meal_order_read(
         pickup_code=(
             fulfillment.pickup_code if credential_available else None
         ),
+        pickup_number=order.pickup_number,
         pickup_qr_payload=qr_payload,
         payment_status=order.payment_status,
         payment_method=order.payment_method,
@@ -1201,6 +1203,8 @@ async def create_meal_order(
             await reserve_cash_order(session, order)
         except PaymentApplicationError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if body.meal_booking_type == "business":
+        await assign_pickup_number(session, order)
     await enqueue_order_print(session, order, user, settings)
     await session.commit()
     wake_printer()

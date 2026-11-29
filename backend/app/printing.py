@@ -70,6 +70,8 @@ def format_receipt(snapshot: dict, *, width: int = 32) -> str:
     business = snapshot.get("meal_booking_type") == "business"
     title = "會餐備餐單" if business and snapshot.get("kind", "order") == "order" else titles.get(snapshot.get("kind", "order"), "便當訂餐單")
     add(title, "CB")
+    if snapshot.get("pickup_number"):
+        add(f"取餐號碼 {snapshot['pickup_number']}", "CB", "BOLD")
     if business:
         cash_status = snapshot.get("business_cash_status")
         add(f"會餐｜{cash_status or snapshot['payment_status']}", "BOLD")
@@ -245,6 +247,8 @@ async def fresh_receipt_snapshot(session: AsyncSession, snapshot: dict, order: O
     result.update(receipt_contact(snapshot, order.contact_email))
     result.update(business_receipt_fields(order))
     result.setdefault("ordered_at", receipt_time(order.created_at))
+    if order.pickup_number:
+        result["pickup_number"] = order.pickup_number
     if "pickup_code" not in result:
         result["pickup_code"] = await session.scalar(select(OrderFulfillment.pickup_code).where(OrderFulfillment.order_id == order.id))
     return result
@@ -257,6 +261,7 @@ def order_print_snapshot(order: Order, customer_name: str, contact: dict | None 
         pickup = pickup.replace(tzinfo=ZoneInfo("UTC"))
     snapshot = {
         "kind": "order", "revision": order.revision or 1, "order_number": order.order_number, "customer_name": customer_name,
+        "pickup_number": order.pickup_number,
         "ordered_at": receipt_time(order.created_at), "pickup_code": fulfillment.pickup_code if fulfillment else None,
         "pickup_at": pickup.astimezone(ZoneInfo("Asia/Taipei")).strftime("%Y-%m-%d %H:%M") if pickup else "未指定",
         "location": (fulfillment.pickup_location if fulfillment else None) or "未指定", "amount_total": order.amount_total,
