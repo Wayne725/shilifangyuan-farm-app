@@ -105,3 +105,22 @@ def test_business_invoice_modes_migration_round_trips_on_sqlite(tmp_path, monkey
         command.upgrade(config, "head")
     finally:
         engine.dispose()
+
+
+async def test_unpaid_online_business_booking_is_on_the_kitchen_list_until_its_ordering_deadline(business_cash):
+    from app.meal_kitchen import MealKitchenFilters, meal_kitchen_list
+    from app.models import OrderFulfillment
+
+    c = business_cash
+    order = await book(c, payment_method="online", invoice_handling=None)
+    service_date = c.event.pickup_starts_at.astimezone(TAIPEI).date()
+
+    async def kitchen_ids():
+        listing = await meal_kitchen_list(c.session, MealKitchenFilters(service_date=service_date), c.settings)
+        return {row["id"] if isinstance(row, dict) else row.id for row in (listing["items"] if isinstance(listing, dict) else listing.items)}
+
+    assert order["id"] in await kitchen_ids(), "線上會餐下單就列入備餐單"
+    fulfillment = await c.session.scalar(select(OrderFulfillment).where(OrderFulfillment.order_id == order["id"]))
+    fulfillment.meal_ordering_ends_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+    await c.session.commit()
+    assert order["id"] not in await kitchen_ids(), "訂購截止後仍未付款就不再備餐"

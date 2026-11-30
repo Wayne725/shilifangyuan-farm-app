@@ -81,7 +81,8 @@ async def meal_kitchen_list(session: AsyncSession, filters: MealKitchenFilters, 
     now = datetime.now(timezone.utc)
     query = select(Order).join(OrderFulfillment, OrderFulfillment.order_id == Order.id).join(MealEvent, MealEvent.id == Order.meal_event_id).where(
         Order.sales_channel == SalesChannel.MEAL_PREORDER,
-        or_(Order.payment_status == PaymentStatus.PAID, and_(Order.meal_booking_type == "business", Order.invoice_handling != "on_payment",
+        or_(Order.payment_status == PaymentStatus.PAID, and_(Order.meal_booking_type == "business",
+            or_(Order.invoice_handling != "on_payment", OrderFulfillment.meal_ordering_ends_at > now),
             Order.payment_method.in_({PaymentMethod.ONLINE, PaymentMethod.CASH_ON_PICKUP}),
             Order.payment_status == PaymentStatus.PENDING)),
         Order.cancelled_at.is_(None), OrderFulfillment.status.in_(ACTIVE_STATES),
