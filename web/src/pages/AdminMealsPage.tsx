@@ -297,7 +297,7 @@ function EventCreateForm({ meals, events = [], onDone, initial, replacement, onC
       ...current,
       ordering_starts_at: taipeiDateTimeInput(value.ordering_starts_at),
       ...(current.same_day_preparation_minutes == null ? { ordering_ends_at: taipeiDateTimeInput(value.ordering_ends_at) } : {}),
-      ...(!calendarDate ? { pickup_starts_at: `${value.service_date}T11:00`, pickup_ends_at: `${value.service_date}T13:30` } : {}),
+      ...(!calendarDate ? { pickup_starts_at: `${value.service_date}T11:30`, pickup_ends_at: `${value.service_date}T13:30` } : {}),
     });
   }, [calendar.data, calendarDate, prefilled]);
   const changePickupStart = (value: string) => {
@@ -729,7 +729,7 @@ function disableSameDay(draft: EventDraft): EventDraft {
 function emptyEventDraft(): EventDraft {
   const orderDate = localDateTime(0).slice(0, 10);
   const pickupDate = localDateTime(1).slice(0, 10);
-  return { title: "", booking_policy: "workday", location: "", ordering_starts_at: `${orderDate}T00:00`, ordering_ends_at: `${orderDate}T20:00`, pickup_starts_at: `${pickupDate}T11:00`, pickup_ends_at: `${pickupDate}T13:30`, offerings: [], pickup_location_ids: [] };
+  return { title: "", booking_policy: "workday", location: "", ordering_starts_at: `${orderDate}T00:00`, ordering_ends_at: `${orderDate}T20:00`, pickup_starts_at: `${pickupDate}T11:30`, pickup_ends_at: `${pickupDate}T13:30`, offerings: [], pickup_location_ids: [] };
 }
 
 function eventDraft(event: MealEvent): EventDraft {

@@ -71,7 +71,7 @@ async def test_wizard_creates_both_periods_and_uses_current_meal_price_and_fixed
         assert preview["canonical_offerings"] == [{"meal_id": meal.id, "capacity": 20, "price": 100}]
         assert result["updated_event_count"] == 0
         assert [(row["meal_period"], row["pickup_start_time"], row["pickup_end_time"]) for row in result["schedules"]] == [
-            ("lunch", "11:00:00", "13:00:00"), ("dinner", "16:30:00", "18:00:00"),
+            ("lunch", "11:30:00", "13:00:00"), ("dinner", "16:30:00", "18:00:00"),
         ]
         assert all(row["advance_days"] == 7 and row["sunday_business_only"] for row in result["schedules"])
         duplicate = await client.post(BASE, json={**body, "preview_version": preview["preview_version"]},

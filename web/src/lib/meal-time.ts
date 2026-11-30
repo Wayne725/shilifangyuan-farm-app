@@ -117,7 +117,7 @@ export function mealPickupSchedule(event: MealEventTiming, now = Date.now(), boo
   const end = new Date(event.pickup_slot_ends_at ?? event.pickup_ends_at).getTime();
   const serviceDate = mealServiceDate(event);
   const clocks = mealPeriod(event) === "lunch"
-    ? ["11:00", "11:30", "12:00", "12:30", "13:00"]
+    ? ["11:30", "12:00", "12:30", "13:00"]
     : ["16:30", "17:00", "17:30", "18:00"];
   const allowed = new Set(clocks.map((clock) => `${serviceDate}T${clock}`));
   const slots = event.pickup_slots ?? clocks.map((clock) => `${serviceDate}T${clock}:00+08:00`);

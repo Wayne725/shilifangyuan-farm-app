@@ -257,7 +257,7 @@ async def test_disaster_notice_clears_only_the_restored_cancelled_service(schedu
         assert replacement_id != lunch["id"] and replacement["schedule_template_id"] is None
         assert replacement["pickup_slots"] == [
             datetime.combine(day, time(hour, minute), TAIPEI).astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
-            for hour, minute in [(11, 0), (11, 30), (12, 0), (12, 30)]
+            for hour, minute in [(11, 30), (12, 0), (12, 30)]
         ]
         assert (await client.get("/v1/meal-announcements")).json() == both_stopped
         assert (await client.post("/v1/admin/meal-events", headers=headers, json=rebuild)).status_code == 409

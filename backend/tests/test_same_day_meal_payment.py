@@ -16,7 +16,7 @@ from tests.test_meal_booking_policy import booking_context
 from tests.test_v2_payment_jobs import fake_payment, payment_settings, successful_callback
 
 
-PICKUP = datetime(2030, 1, 2, 11, tzinfo=TAIPEI)
+PICKUP = datetime(2030, 1, 2, 11, 30, tzinfo=TAIPEI)
 DEADLINE = PICKUP - timedelta(hours=1)
 BEFORE_DEADLINE = DEADLINE - timedelta(seconds=1)
 

@@ -43,7 +43,7 @@ async def test_manual_wednesday_early_cutoff_allows_monday_quote_and_order(workd
     client, _session, _admin, buyer, _meal = workday_context
     event, body = await create_event(workday_context, "2026-11-11", ordering_ends_at="2026-11-09T20:00:00+08:00",
         pickup_starts_at="2026-11-11T03:00:00Z", pickup_ends_at="2026-11-11T05:30:00Z")
-    body["pickup_at"] = "2026-11-11T11:00:00+08:00"
+    body["pickup_at"] = "2026-11-11T11:30:00+08:00"
     start, end = (datetime.fromisoformat(event[name].replace("Z", "+00:00")) for name in ("booking_starts_at", "booking_ends_at"))
     assert start == datetime(2026, 11, 9, tzinfo=TAIPEI)
     assert end == datetime(2026, 11, 9, 20, tzinfo=TAIPEI)

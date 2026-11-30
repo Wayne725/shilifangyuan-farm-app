@@ -56,7 +56,7 @@ for (const width of [1440, 390]) for (const channel of ['regular', 'meal']) {
     page.setDefaultTimeout(6000);
     page.on('pageerror', (error) => errors.push(error.message));
     await page.clock.install({ time: new Date('2030-01-02T01:00:00Z') });
-    await page.goto(`${base}${channel === 'regular' ? '/checkout' : '/meals/typo-meal?pickup_at=2030-01-03T11%3A00'}`);
+    await page.goto(`${base}${channel === 'regular' ? '/checkout' : '/meals/typo-meal?pickup_at=2030-01-03T11%3A30'}`);
     if (channel === 'meal') await page.getByRole('button', { name: '增加隔離便當', exact: true }).click();
     const email = page.getByRole('textbox', { name: channel === 'meal' ? '聯絡 Email' : '發票通知 Email', exact: true });
     const typed = channel === 'meal' ? 'amy.lin@gmial.com' : 'buyer01@gmail.con';

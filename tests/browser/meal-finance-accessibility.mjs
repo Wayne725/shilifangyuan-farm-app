@@ -88,10 +88,10 @@ for (const width of [1440, 390]) {
   test(`${width}px 直接選時段帶入正確菜單，改時段與重整保留選餐，大字無溢出`, { timeout: 30000 }, async (t) => {
     const { page, state } = await fixture(t, width);
     await page.goto(`${base}/shop`);
-    await page.getByRole('link', { name: '合作社取餐點 11:00 取餐', exact: true }).waitFor();
+    await page.getByRole('link', { name: '合作社取餐點 11:30 取餐', exact: true }).waitFor();
     assert.equal(await page.getByRole('group', { name: '餐別', exact: true }).count(), 0);
     const times = page.locator('.meal-time-selection .meal-pickup-options a');
-    assert.deepEqual(await times.allTextContents(), ['11:00','11:30','12:00','12:30','13:00','16:30','17:00','17:30','18:00']);
+    assert.deepEqual(await times.allTextContents(), ['11:30','12:00','12:30','13:00','16:30','17:00','17:30','18:00']);
     assert.equal(await page.locator('.meal-booking-content .eyebrow').evaluate((e) => getComputedStyle(e).fontSize), '16px');
     await large(page); await verify(page, state);
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.meal-booking-content .eyebrow')).fontSize === '20px', null, { timeout: 3000 });
