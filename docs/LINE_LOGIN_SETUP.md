@@ -105,3 +105,34 @@
 - B右側社員：`https://shilifangyuan.com/register?intent=existing_member&return_to=%2Fshop&remember_me=true`。
 
 儲存後回一覽的「目前顯示的選單」及詳情核對新圖與兩個連結。沿用原雙區版型、使用期間與預設顯示。手機實際點擊與真人首次OAuth尚待驗收；未發送訊息。本節優先於上方舊的左右位置與圖片記錄。證據：`outputs/LINE新圖選單已儲存.jpg`，完整紀錄：`outputs/LINE新圖選單更新紀錄.md`。
+
+## 會餐 LINE 付款／取餐提醒（Messaging API）
+
+日期：2026-11-30。程式已完成，正式官方帳號啟用 Messaging API 並填入金鑰後才會傳送；沒填金鑰時不會建立或傳送任何 LINE 訊息，原 Email 提醒照舊。
+
+### 官方帳號與 Developers 後台
+
+1. 官方帳號管理員到 manager.line.biz →「設定」→「Messaging API」→「啟用」，Provider 必須選「十里方圓」（與 LINE Login Channel `2011990124` 相同），選定後不能更改。若已綁其他 Provider，先停止並另行評估。
+2. developers.line.biz → 十里方圓 → 新出現的 Messaging API Channel：
+   - 發行長期 Channel access token。
+   - 記下 Basic settings 的 Channel secret（不是 LINE Login 那組）。
+   - Webhook URL 填 `https://shilifangyuan-api.onrender.com/v1/line/webhook`，開啟 Use webhook，按 Verify 應回成功。
+3. LINE Login Channel → Basic settings →「Linked LINE Official Account」選正式官方帳號，登入時才能邀請加好友並查詢好友狀態。
+4. 官方帳號的自動回應訊息依需要關閉或改寫。
+
+### Render 環境變數（shilifangyuan-api）
+
+| 變數 | 值 |
+| --- | --- |
+| LINE_MESSAGING_CHANNEL_ACCESS_TOKEN | 上述長期 token |
+| LINE_MESSAGING_CHANNEL_SECRET | Messaging API Channel 的 Channel secret |
+| LINE_LOGIN_BOT_PROMPT | `aggressive`（登入後跳出加好友畫面）；留空則登入流程不變 |
+
+### 行為
+
+- 只處理會餐訂單，且訂購人已連結 LINE、未封鎖官方帳號。
+- 取餐日台灣時間 08:00 起：未付款傳一次付款提醒；已付款且尚未到取餐時間傳一次取餐提醒（先催付款、付款後再提醒取餐也只各一次）。
+- 後台「全部便當訂單」的會餐卡片顯示 LINE 狀態：可通知、已連結但好友狀態未確認、未加好友、未連結；可通知者可按「LINE 催付款」「LINE 提醒取餐」手動補發，同一種提醒 10 分鐘內只能補發一次。
+- 好友狀態來源：LINE 登入時查詢、Webhook 加好友／封鎖事件、推播被拒時標記未加好友。
+- 會餐結帳畫面只對尚未連結 LINE 的人顯示「用 LINE 接收付款與取餐提醒」，勾選同意後可連結 LINE，選餐草稿保留。
+- 推播使用 `X-Line-Retry-Key`，暫時失敗最多重試 6 次；LINE 失敗不影響下單、付款與 Email 提醒。免費方案每月訊息數有上限，超過需升級方案。

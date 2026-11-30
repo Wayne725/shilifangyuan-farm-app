@@ -52,7 +52,7 @@ async function fixture(t, width, admin = false, allowCash = true) {
     if (path === '/v1/admin/meal-events') return route.fulfill({ json: [event] });
     if (path === '/v1/admin/meal-orders') {
       state.lastMealOrderQuery = Object.fromEntries(url.searchParams);
-      return route.fulfill({ json: { items: [{ order: state.order, customer_name: '買家', customer_email: 'buyer@example.test', meal_period: 'lunch' }], total: 1, offset: 0, limit: 20 } });
+      return route.fulfill({ json: { items: [{ order: state.order, customer_name: '買家', customer_email: 'buyer@example.test', meal_period: 'lunch', ...(state.line || {}) }], total: 1, offset: 0, limit: 20 } });
     }
     if (path === '/v1/admin/meal-operations-summary') return route.fulfill({ json: { pending_cancellation: 0, refund_attention: 0, invoice_attention: 0, today_pickup: 0 } });
     if (path === '/v1/meal-events/onsite-event/quote') {
@@ -67,6 +67,12 @@ async function fixture(t, width, admin = false, allowCash = true) {
       state.writes.push({ path, body });
       state.order = { ...state.order, payment_method: body.payment_method, invoice_status: 'not_eligible', available_actions: ['pay'], pickup_location_id: location?.id || null, venue_name: location?.name || event.location, pickup_address: location?.address || '', needs_utensils: body.needs_utensils };
       return route.fulfill({ status: 201, json: state.order });
+    }
+    if (path === '/v1/admin/meal-orders/onsite-order/line-reminders') {
+      const body = request.postDataJSON();
+      state.writes.push({ path, body });
+      state.line = { line_status: 'reachable', line_last_message: { kind: body.kind, trigger: 'manual', status: 'sent', created_at: '2030-01-02T02:00:00Z', sent_at: '2030-01-02T02:00:00Z' } };
+      return route.fulfill({ status: 201, json: { id: 'line-1', kind: body.kind, trigger: 'manual', status: 'sent', created_at: '2030-01-02T02:00:00Z' } });
     }
     if (['/v1/orders/onsite-order/admin/cash-payment', '/v1/orders/onsite-order/admin/cash-unpaid'].includes(path)) {
       state.writes.push({ path, body: request.postDataJSON() });
@@ -287,6 +293,25 @@ test('390px 後台以現金未收篩選並為會餐確認付現', async t => {
   assert.equal(state.writes.length, 1);
   assert.equal(state.writes[0].body.collection_method, 'cash');
   assert.equal(state.writes[0].body.invoice_handling, 'pickup_day');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+  assert.deepEqual(state.unknown, []);
+  assert.deepEqual(state.errors, []);
+});
+
+test('390px 後台會餐訂單顯示LINE狀態，可通知者可手動催付款', async t => {
+  const { page, state } = await fixture(t, 390, true);
+  state.order = { ...state.order, meal_booking_type: 'business', invoice_handling: 'pickup_day', invoice_status: 'not_eligible' };
+  state.line = { line_status: 'unlinked' };
+  await page.goto(`${base}/admin/meals?tab=orders`);
+  await page.getByText('（請改用電話或 Email 聯絡）').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'LINE 催付款', exact: true }).count(), 0);
+  state.line = { line_status: 'reachable' };
+  await page.getByRole('button', { name: '重新整理', exact: true }).click();
+  await page.getByText('可通知', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'LINE 催付款', exact: true }).click();
+  await page.getByText('已送出 LINE 提醒。', { exact: true }).waitFor();
+  await page.getByText(/最近一次：付款提醒・手動・已傳送/).waitFor();
+  assert.deepEqual(state.writes, [{ path: '/v1/admin/meal-orders/onsite-order/line-reminders', body: { kind: 'payment_reminder' } }]);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
   assert.deepEqual(state.unknown, []);
   assert.deepEqual(state.errors, []);

@@ -21,7 +21,7 @@ function order(overrides = {}) {
     items: [{ offering_id: meal.id, meal_id: meal.meal_id, meal_name: meal.meal_name, product_name: meal.meal_name, quantity: 2, unit_price: 100, unit_label: '份', subtotal: 200, tax_type: 'taxable', selections: [] }], ...overrides };
 }
 
-async function fixture(t, { time = '2030-01-01T10:00:00+08:00', storedOrder = order(), role = 'customer', mealEvent = event, locations = [], pickupResponseDelay = 0 } = {}) {
+async function fixture(t, { time = '2030-01-01T10:00:00+08:00', storedOrder = order(), role = 'customer', mealEvent = event, locations = [], pickupResponseDelay = 0, lineLinked = true } = {}) {
   const browser = await engine.launch({ headless: true, ...(engine === chromium ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}) });
   t.after(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Taipei', serviceWorkers: 'block' });
@@ -34,6 +34,7 @@ async function fixture(t, { time = '2030-01-01T10:00:00+08:00', storedOrder = or
     if (path === '/v1/auth/refresh') return route.fulfill({ json: { access_token: 'synthetic-token', user: { id: 'synthetic-buyer', email: 'buyer@example.test', display_name: '隔離買家', membership_type: 'nonmember', user_role: role } } });
     if (path === '/v1/meal-checkout/contact') return route.fulfill({ json: { phone: '0912345678' } });
     if (path === '/v1/meal-announcements') return route.fulfill({ json: [] });
+    if (path === '/v1/auth/line/status') return route.fulfill({ json: { ready: true, linked: lineLinked, identity_verified: lineLinked, message: '' } });
     if (path === '/v1/platform') return route.fulfill({ json: { orders_open: true, support_phone: '071234567', closed_message: '' } });
     if (path === '/v1/notifications') return route.fulfill({ json: [] });
     if (path === '/v1/pickup-locations') {
@@ -108,6 +109,31 @@ test('390px會餐切換保留一般偏好，統編必填且錯誤延後顯示', 
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
   assert.deepEqual(state.errors, []);
   assert.deepEqual(state.unknown, []);
+});
+
+test('390px會餐結帳只對未連結LINE的買家顯示LINE提醒勾選', async t => {
+  for (const lineLinked of [false, true]) {
+    const { page, state } = await fixture(t, { lineLinked });
+    await page.goto(`${base}/meals/${event.id}?pickup_at=2030-01-02T11%3A00`);
+    await page.getByRole('radio', { name: '會餐（統編報帳）', exact: true }).check();
+    await page.getByRole('radio', { name: '線上付款（取餐當日）', exact: true }).waitFor();
+    const optIn = page.getByRole('region', { name: 'LINE付款與取餐提醒', exact: true });
+    if (lineLinked) {
+      await page.waitForTimeout(300);
+      assert.equal(await optIn.count(), 0);
+    } else {
+      await optIn.waitFor();
+      const connect = optIn.getByRole('button', { name: '連結LINE', exact: true });
+      assert.equal(await connect.isDisabled(), true);
+      await optIn.getByRole('checkbox').check();
+      assert.equal(await connect.isDisabled(), false);
+      await page.getByRole('radio', { name: '一般餐點', exact: true }).check();
+      assert.equal(await optIn.count(), 0);
+    }
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+    assert.deepEqual(state.errors, []);
+    assert.deepEqual(state.unknown, []);
+  }
 });
 
 test('僅開放會餐的場次自動使用統編報帳，普通買家可送出會餐預訂', async t => {

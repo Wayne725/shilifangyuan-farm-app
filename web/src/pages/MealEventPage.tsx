@@ -1,6 +1,7 @@
 import { allowedPickupLocations } from "../components/PickupLocationPicker";
 import { StorefrontClosed, useStorefrontStatus } from "../components/StorefrontStatus";
 import { MealOrderNotice } from "../components/MealOrderNotice";
+import { LineReminderOptIn } from "../components/LineLogin";
 import {
   ArrowLeft,
   BowlFood,
@@ -653,6 +654,7 @@ function MealEventOrder({ eventId, initialPickupAt }: { eventId: string; initial
             <label className={!cashBusiness ? "selected" : ""}><input type="radio" name="meal-payment-method" checked={!cashBusiness} onChange={() => setDraft(current => ({ ...current, businessCash: undefined }))} />線上付款（取餐當日）</label>
             <label className={cashBusiness ? "selected" : ""}><input type="radio" name="meal-payment-method" checked={cashBusiness} onChange={() => setDraft(current => ({ ...current, businessCash: true }))} />現金付款（取餐時付現）</label>
           </fieldset>}
+          {business && user && <LineReminderOptIn />}
           <div className="meal-checkout-settings">
             {business && <p className="meal-business-invoice">{cashBusiness ? "請於取餐時付現給工作人員，發票會在收款後開立。" : "發票於取餐當日開立"}</p>}
             <section className="meal-invoice-settings" aria-label="電子發票設定">

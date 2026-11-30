@@ -1302,11 +1302,16 @@ async def admin_search_meal_orders(
     settings: Settings = Depends(get_settings),
 ) -> MealAdminOrderPage:
     orders, total = await search_meal_orders(session, filters)
+    from ..meal_line_reminders import latest_line_messages, line_identities, reach_status
+    identities = await line_identities(session, [order.user_id for order in orders])
+    messages = await latest_line_messages(session, [order.id for order in orders])
     return MealAdminOrderPage(items=[{
         "order": await _meal_order_read(session, order, True, settings=settings),
         "customer_name": order.user.display_name,
         "customer_email": order.contact_email,
         "meal_period": order.meal_event.meal_period,
+        "line_status": reach_status(identities.get(order.user_id)),
+        "line_last_message": messages.get(order.id),
     } for order in orders], total=total, limit=filters.limit, offset=filters.offset)
 
 

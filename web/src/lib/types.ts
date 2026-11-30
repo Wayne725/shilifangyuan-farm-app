@@ -689,11 +689,23 @@ export interface MealOperationsSummary {
   today_business_cash_uncollected: number;
 }
 
+export type LineReachStatus = "reachable" | "unconfirmed" | "not_friend" | "unlinked";
+
+export interface MealAdminLineMessage {
+  kind: "payment_reminder" | "pickup_reminder";
+  trigger: "auto" | "manual";
+  status: "pending" | "sent" | "failed" | "suppressed";
+  created_at: string;
+  sent_at?: string | null;
+}
+
 export interface MealAdminOrderItem {
   order: MealOrder;
   customer_name: string;
   customer_email: string;
   meal_period?: string | null;
+  line_status?: LineReachStatus;
+  line_last_message?: MealAdminLineMessage | null;
 }
 
 export interface MealAdminOrderPage {

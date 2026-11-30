@@ -853,6 +853,12 @@ async def _reconcile_meal_operations(
     changed = await _reconcile_meal_events(session, now, limit)
     await enqueue_business_payment_reminders(session, settings, now, limit)
     await session.commit()
+    from .meal_line_reminders import run_line_reminders
+    try:
+        await run_line_reminders(session, settings, now, limit)
+    except Exception as exc:
+        await session.rollback()
+        logger.error("line_reminders_failed error_type=%s", type(exc).__name__)
     return changed
 
 
