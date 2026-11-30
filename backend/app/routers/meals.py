@@ -30,7 +30,7 @@ from ..database import get_session
 from ..account_profiles import account_phone, set_account_phone
 from ..audited_changes import audit_changes
 from ..contact_phone import decrypt_contact_phone
-from ..order_numbers import allocate_order_number
+from ..order_numbers import allocate_order_number, customer_order_reference, make_provisional_meal_number, uses_provisional_meal_number
 from ..order_history import OrderHistoryQuery, read_order_history
 from ..printing import enqueue_order_print, stop_cancelled_order_prints
 from ..printer_worker import wake_printer
@@ -1080,7 +1080,8 @@ async def create_meal_order(
     by_id = {offering.id: offering for offering in event.offerings}
     now = datetime.now(timezone.utc)
     order_id = new_id()
-    order_number = await allocate_order_number(session, "M", now)
+    order_number = (make_provisional_meal_number(now) if uses_provisional_meal_number(body.meal_booking_type, body.payment_method)
+                    else await allocate_order_number(session, "M", now))
     pickup_code = await _unique_pickup_code(session)
     deadline = meal_order_deadline(event, quote.pickup_at, business=body.meal_booking_type == "business")
     if (event.same_day_preparation_minutes is not None or event.business_only) and datetime.now(timezone.utc) >= deadline:
@@ -1458,7 +1459,7 @@ async def admin_cancel_meal_order(
         reason=body.reason, data={"request_id": request.id, "source": "phone"}))
     await _publish_meal_refund_notification(
         session, order, title="便當退單已辦理",
-        body=f"訂單 {order.order_number} 已取消。"
+        body=f"訂單{customer_order_reference(order.order_number)}已取消。"
              + ("款項與發票處理進度請查看訂單。" if order.paid_at is not None else ""),
         data={"order_id": order.id, "request_id": request.id},
         dedupe_key=f"meal-cancellation-review:{request.id}", event_type="meal_cancellation_approved",
@@ -2594,7 +2595,7 @@ async def _cancel_meal_event_orders(
         else:
             await _publish_meal_refund_notification(
                 session, order, title="便當訂單已取消",
-                body=f"「{event.title}」停止供餐，訂單 {order.order_number} 已取消。",
+                body=f"「{event.title}」停止供餐，訂單{customer_order_reference(order.order_number)}已取消。",
                 data={"meal_event_id": event.id, "order_id": order.id},
                 dedupe_key=f"meal-event-cancelled:{event.id}:{order.id}", event_type="meal_event_cancelled",
             )

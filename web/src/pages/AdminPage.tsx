@@ -51,6 +51,7 @@ interface AdminOrderPage {
 }
 
 import { orderCategoryLabels } from "../lib/order-category";
+import { displayOrderNumber } from "../lib/order-number";
 
 const orderSearchCategories = {
   all: orderCategoryLabels.all,
@@ -243,7 +244,7 @@ function AdminOrdersPanel({ adminId, q, queue, initialOrderId, orderAccess }: {
             <span>{order.sales_channel === "meal_preorder"
               ? `${orderCategoryLabels.meal} · 下單日 ${formatMealDate(order.created_at)}`
               : `${orderSearchCategories[order.sales_channel === "group" ? "group" : "daily"]} · ${formatDate(order.created_at)}`}</span>
-            <strong>{order.order_number}</strong>
+            <strong>{displayOrderNumber(order.order_number)}</strong>
             <small>{formatMoney(order.amount_total)}</small>
             {order.sales_channel === "meal_preorder" && <MealPickupInfo order={order} />}
           </div>
