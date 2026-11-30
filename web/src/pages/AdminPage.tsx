@@ -21,6 +21,7 @@ import { AdminStatusQuery } from "../components/AdminStatusQuery";
 import { OrderStatusBadge } from "../components/OrderStatusBadge";
 import { InvoiceTaxSummary } from "../components/InvoiceTaxSummary";
 import { OrderToneLegend, OrderToneTag, hiddenUnpaidMealsNote, orderToneClass } from "../components/OrderTone";
+import { MealDateCards, OrderPeriodButtons } from "../components/AdminDateQuickPicks";
 import "./AdminOrderOperations.css";
 import { useAuth } from "../context/AuthContext";
 import { formatDate, formatMoney } from "../lib/api";
@@ -63,6 +64,7 @@ const orderSearchCategories = {
 } as const;
 type OrderSearchCategory = keyof typeof orderSearchCategories;
 type OrderSearchPeriod = { basis: "ordered" | "pickup"; start: string; end: string };
+const unmatchedRange = { start: "-", end: "-" };
 const emptyOrderPeriod: OrderSearchPeriod = { basis: "ordered", start: "", end: "" };
 
 const operationTitles = {
@@ -135,6 +137,7 @@ function AdminOrdersPanel({ adminId, q, queue, initialOrderId, orderAccess }: {
   const [orderPayment, setOrderPayment] = useState("");
   const [periodInput, setPeriodInput] = useState(emptyOrderPeriod);
   const [period, setPeriod] = useState(emptyOrderPeriod);
+  const applyPeriod = (next: OrderSearchPeriod) => { setPeriodInput(next); setPeriod(next); setOrderOffset(0); };
   const [cancellationPending, setCancellationPending] = useState(queue === "refunds");
   const [businessUnpaid, setBusinessUnpaid] = useState(queue === "business-unpaid");
   const [invoiceFollowup, setInvoiceFollowup] = useState(queue === "invoice");
@@ -211,6 +214,11 @@ function AdminOrdersPanel({ adminId, q, queue, initialOrderId, orderAccess }: {
           }
         }}>{label}</button>)}
     </div>
+    {orderCategory === "meal" || orderCategory === "business_meal"
+      ? <MealDateCards label="取餐日期快速選擇" selected={period.basis === "pickup" || (!period.start && !period.end) ? period : unmatchedRange}
+          onAll={() => applyPeriod(emptyOrderPeriod)} onPick={(date) => applyPeriod({ basis: "pickup", start: date, end: date })} />
+      : <OrderPeriodButtons label="下單日期快速選擇" selected={period.basis === "ordered" ? period : unmatchedRange}
+          onPick={(range) => applyPeriod({ basis: "ordered", ...range })} />}
     {orderQuery.isPending && <LoadingLines count={4} />}
     {orderQuery.isError && <DataState kind="error" title="訂單資料無法讀取" detail={orderQuery.error.message} />}
     <form className="admin-order-search" onSubmit={(event) => {
