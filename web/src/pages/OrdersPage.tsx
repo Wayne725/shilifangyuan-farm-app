@@ -43,6 +43,7 @@ import {
   paymentStatusLabel,
 } from "../lib/labels";
 import type { MealOrder, Order, PaymentAttemptStatus } from "../lib/types";
+import { displayOrderNumber } from "../lib/order-number";
 
 const shipmentLabels: Record<string, string> = {
   draft: "待選擇物流",
@@ -221,7 +222,7 @@ function OrderWorkspace() {
                 onClick={() => setSelectedId(order.id)}
               >
                 <span>{formatDate(order.created_at)}</span>
-                <strong className="order-number">{order.order_number}</strong>
+                <strong className="order-number">{displayOrderNumber(order.order_number)}</strong>
                 <small>{salesChannelLabel(order.sales_channel)} · {formatMoney(order.amount_total)}</small>
                 <i className={`order-state ${order.payment_status}`}>
                   {paymentStatusLabel(order.payment_status)}
@@ -235,7 +236,7 @@ function OrderWorkspace() {
               <div className="order-detail-head">
                 <div>
                   <p className="eyebrow">{selected.sales_channel === "meal_preorder" ? "MEAL PREORDER" : selected.sales_channel === "group" ? "GROUP ORDER" : "DAILY PROVISIONS"} / {salesChannelLabel(selected.sales_channel)}</p>
-                  <h2 className="order-number order-number-large">{selected.order_number}</h2>
+                  <h2 className="order-number order-number-large">{displayOrderNumber(selected.order_number)}</h2>
                   <span>{formatDate(selected.created_at)} 建立</span>
                 </div>
                 <strong>{formatMoney(selected.amount_total)}</strong>

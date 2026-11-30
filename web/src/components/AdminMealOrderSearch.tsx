@@ -15,6 +15,7 @@ import { AdminCashPayment } from "./AdminCashPayment";
 import { AdminLineReminder } from "./AdminLineReminder";
 import { DataState, LoadingLines } from "./Shared";
 import "./AdminMealFilters.css";
+import { displayOrderNumber } from "../lib/order-number";
 import { OrderToneLegend, OrderToneTag, hiddenUnpaidMealsNote, orderToneClass } from "./OrderTone";
 
 const pageSize = 20;
@@ -108,7 +109,7 @@ function MealOperationOrder({ item }: { item: MealAdminOrderItem }) {
   });
   const canPrepare = order.payment_status === "paid" && !order.cancelled_at && Date.parse(order.pickup_end) > Date.now();
   return <article className={["meal-operation-order", orderToneClass(order)].filter(Boolean).join(" ")}>
-    <header><div><OrderToneTag order={order} />{order.pickup_number && <p className="meal-pickup-number">取餐號碼 {order.pickup_number}</p>}<h3 className="order-number">{order.order_number}</h3><p>{item.customer_name} · {item.customer_email} · {order.contact_phone || "未提供電話"}</p></div><strong>{formatMoney(order.amount_total)}</strong></header>
+    <header><div><OrderToneTag order={order} />{order.pickup_number && <p className="meal-pickup-number">取餐號碼 {order.pickup_number}</p>}<h3 className="order-number">{displayOrderNumber(order.order_number)}</h3><p>{item.customer_name} · {item.customer_email} · {order.contact_phone || "未提供電話"}</p></div><strong>{formatMoney(order.amount_total)}</strong></header>
     <p><strong>預計取餐：{formatMealDateTime(order.pickup_at || order.pickup_start)}</strong>{!order.pickup_at && "（舊訂單未指定，顯示場次開始時間）"}</p>
     <p>{order.meal_event_title} · {item.meal_period === "lunch" ? "午餐" : item.meal_period === "dinner" ? "晚餐" : "特殊場次"} · {order.venue_name}</p>
     {order.pickup_address && <p>取餐地址：{order.pickup_address}</p>}

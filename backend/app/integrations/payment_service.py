@@ -84,6 +84,7 @@ from .notifications import (
 )
 from .invoice import is_mobile_barcode_format
 from ..meal_pickup_numbers import assign_pickup_number
+from ..order_numbers import assign_official_order_number
 from .invoice_service import (
     enqueue_invoice_adjustment_after_refund,
     enqueue_invoice_issue,
@@ -1761,6 +1762,7 @@ class SQLAlchemyPaymentCallbackRepository:
         attempt.paid_at = payment_time
         order.payment_status = PaymentStatus.PAID
         order.paid_at = payment_time
+        await assign_official_order_number(self.session, order, current)
         await assign_pickup_number(self.session, order)
         enqueue_invoice_issue(
             self.session,
