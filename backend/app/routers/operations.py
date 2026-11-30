@@ -240,7 +240,7 @@ class AdminOrderPage(BaseModel):
     offset: int
 
 
-OrderSearchCategory = OrderCategory | Literal["daily", "group"]
+OrderSearchCategory = OrderCategory | Literal["daily", "group", "business_meal"]
 OrderSearchDate = Annotated[date, Query(ge=date(2, 1, 1), le=date(9998, 12, 31))]
 
 
@@ -270,6 +270,8 @@ async def search_admin_orders(
     if order_category in {"daily", "group"}:
         channel = SalesChannel.REGULAR if order_category == "daily" else SalesChannel.GROUP
         query = select(Order).where(Order.sales_channel == channel)
+    elif order_category == "business_meal":
+        query = select(Order).where(Order.sales_channel == SalesChannel.MEAL_PREORDER, Order.meal_booking_type == "business")
     else:
         query = select(Order).where(order_category_condition(order_category))
     if starts_on or ends_on:

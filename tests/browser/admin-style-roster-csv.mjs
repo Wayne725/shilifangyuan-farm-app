@@ -655,8 +655,8 @@ for (const width of [1440, 390]) {
       const url = new URL(request.url());
       return url.pathname === '/v1/admin/order-search' && url.searchParams.get('order_category') === 'daily';
     });
-    const category = page.getByRole('combobox', { name: '訂單分類', exact: true });
-    assert.deepEqual(await category.selectOption('daily'), ['daily']);
+    const category = page.getByRole('group', { name: '訂單分類', exact: true });
+    await category.getByRole('button', { name: '日常選品', exact: true }).click();
     assert.equal(new URL((await generalInvoices).url()).searchParams.get('invoice_followup'), 'true');
     await page.getByText('會餐發票日期待核對', { exact: true }).waitFor({ state: 'hidden' });
     await page.getByText('開票待核對', { exact: true }).waitFor();

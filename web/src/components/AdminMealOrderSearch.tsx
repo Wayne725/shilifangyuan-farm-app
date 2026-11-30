@@ -15,6 +15,7 @@ import { AdminCashPayment } from "./AdminCashPayment";
 import { AdminLineReminder } from "./AdminLineReminder";
 import { DataState, LoadingLines } from "./Shared";
 import "./AdminMealFilters.css";
+import { OrderToneLegend, OrderToneTag, orderToneClass } from "./OrderTone";
 
 const pageSize = 20;
 const emptyFilters = { search: "", date_from: "", date_to: "", meal_period: "all", pickup_time: "", payment_status: "", fulfillment_status: "", invoice_status: "", review_status: "all", work_queue: "all", cash_uncollected: "" };
@@ -85,6 +86,7 @@ export function AdminMealOrderSearch({ initialSearch = "", initialQueue = "all" 
     {orders.data?.items.length === 0 && <DataState title="沒有符合條件的便當訂單" detail="可調整日期、狀態或搜尋條件。" actionLabel="清除篩選" onAction={() => apply(emptyFilters)} />}
     {orders.data && <>
       <p className="meal-order-result-count" role="status">共 {orders.data.total} 筆{orders.data.total > 0 && `，顯示第 ${Math.min(offset + 1, orders.data.total)}～${Math.min(offset + pageSize, orders.data.total)} 筆`}</p>
+      {orders.data.items.length > 0 && <OrderToneLegend />}
       <div className="meal-operation-orders">{orders.data.items.map((item) => <MealOperationOrder key={item.order.id} item={item} />)}</div>
       <nav className="admin-pagination" aria-label="便當訂單分頁"><button className="button button-quiet" type="button" disabled={offset === 0 || orders.isFetching} onClick={() => setOffset(Math.max(0, offset - pageSize))}>上一頁</button><button className="button button-quiet" type="button" disabled={offset + pageSize >= orders.data.total || orders.isFetching} onClick={() => setOffset(offset + pageSize)}>下一頁</button></nav>
     </>}
@@ -102,8 +104,8 @@ function MealOperationOrder({ item }: { item: MealAdminOrderItem }) {
     onError: () => void client.invalidateQueries({ queryKey: ["admin-meal-orders"] }),
   });
   const canPrepare = order.payment_status === "paid" && !order.cancelled_at && Date.parse(order.pickup_end) > Date.now();
-  return <article className="meal-operation-order">
-    <header><div>{order.pickup_number && <p className="meal-pickup-number">取餐號碼 {order.pickup_number}</p>}<h3 className="order-number">{order.order_number}</h3><p>{item.customer_name} · {item.customer_email} · {order.contact_phone || "未提供電話"}</p></div><strong>{formatMoney(order.amount_total)}</strong></header>
+  return <article className={["meal-operation-order", orderToneClass(order)].filter(Boolean).join(" ")}>
+    <header><div><OrderToneTag order={order} />{order.pickup_number && <p className="meal-pickup-number">取餐號碼 {order.pickup_number}</p>}<h3 className="order-number">{order.order_number}</h3><p>{item.customer_name} · {item.customer_email} · {order.contact_phone || "未提供電話"}</p></div><strong>{formatMoney(order.amount_total)}</strong></header>
     <p><strong>預計取餐：{formatMealDateTime(order.pickup_at || order.pickup_start)}</strong>{!order.pickup_at && "（舊訂單未指定，顯示場次開始時間）"}</p>
     <p>{order.meal_event_title} · {item.meal_period === "lunch" ? "午餐" : item.meal_period === "dinner" ? "晚餐" : "特殊場次"} · {order.venue_name}</p>
     {order.pickup_address && <p>取餐地址：{order.pickup_address}</p>}
