@@ -130,6 +130,25 @@ def _personal_identifier(request: InvoiceIssueRequest) -> str:
     return "客戶"
 
 
+def blank_invoice_count(data: object) -> int:
+    # The live API returns respData as an array although the PDF leaves the type open.
+    rows = data if isinstance(data, list) else [data]
+    total = 0
+    for row in rows:
+        if not isinstance(row, dict):
+            raise IntegrationResponseError("汎宇空白發票資料格式不正確")
+        items = row.get("item") or []
+        for item in items if isinstance(items, list) else [items]:
+            numbers = [
+                re.fullmatch(r"(?:[A-Z]{2})?([0-9]{8})", str(item.get(key, "")).strip()) if isinstance(item, dict) else None
+                for key in ("invoiceBeginNo", "invoiceEndNo")
+            ]
+            if not all(numbers) or int(numbers[1][1]) < int(numbers[0][1]):
+                raise IntegrationResponseError("汎宇空白發票號碼範圍不正確")
+            total += int(numbers[1][1]) - int(numbers[0][1]) + 1
+    return total
+
+
 class FanyuInvoiceAdapter:
     provider_name = "fanyu"
 
@@ -523,6 +542,18 @@ class FanyuInvoiceAdapter:
             ),
         )
 
+    async def get_blank_invoice_count(self, year_month: str) -> int:
+        if not re.fullmatch(r"[0-9]{4}(?:02|04|06|08|10|12)", year_month):
+            raise ValueError("Invalid invoice period")
+        data = await self._request(
+            "/getBlankInvoice",
+            {"yearMonth": year_month, "sellerID": self.settings.seller_id},
+            allow_no_data=True,
+            read_only=True,
+            allow_list=True,
+        )
+        return blank_invoice_count(data)
+
     async def _request(
         self,
         path: str,
@@ -530,7 +561,8 @@ class FanyuInvoiceAdapter:
         *,
         allow_no_data: bool = False,
         read_only: bool = False,
-    ) -> Mapping[str, Any]:
+        allow_list: bool = False,
+    ) -> Mapping[str, Any] | list:
         if not read_only:
             require_provider_mutation_enabled(self.settings.recovery_mode)
         response: HTTPResponse = await self.transport(
@@ -562,6 +594,8 @@ class FanyuInvoiceAdapter:
                 ).strip()
             )
         data = payload.get("respData")
+        if allow_list and isinstance(data, list):
+            return data
         if not isinstance(data, dict):
             raise IntegrationResponseError("汎宇電子發票缺少 respData")
         return data

@@ -30,7 +30,11 @@ JOB_KINDS = {
     "refund": {"refund.requested", "sandbox_refund"},
     "email": {"send_email", "auth.email_verification_requested", "auth.password_reset_requested", "auth.member_lookup_requested"},
 }
+# Fanyu answers "尚未有配號資料" once the current period has no blank invoice numbers left.
+INVOICE_NUMBERS_EXHAUSTED_MARKER = "尚未有配號資料"
+INVOICE_NUMBERS_EXHAUSTED = "本期發票號碼已用完，請聯絡負責配號的人（合作社／汎宇）補號，補好後系統會自動重試，或在問題回報按重試。"
 ERROR_RULES = (
+    ((INVOICE_NUMBERS_EXHAUSTED_MARKER,), INVOICE_NUMBERS_EXHAUSTED),
     (("timeout", "timed out", "逾時"), "外部服務回應逾時，尚未確認處理結果。"),
     (("credential", "api key", "apikey", "http 401", "http 403", "status 401", "status 403", "授權", "設定", "簽章"), "外部服務的授權或設定檢查未通過。"),
     (("connection", "connecterror", "network", "dns", "連線"), "目前無法連線到外部服務。"),

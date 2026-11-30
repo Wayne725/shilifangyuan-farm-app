@@ -2166,6 +2166,7 @@ class MealAdminOrderItem(ApiModel):
     meal_period: Optional[str] = None
     line_status: str = "unlinked"
     line_last_message: Optional[MealAdminLineMessage] = None
+    invoice_failure_hint: Optional[str] = Field(default=None, exclude_if=lambda hint: hint is None)
 
 
 class MealAdminOrderPage(ApiModel):

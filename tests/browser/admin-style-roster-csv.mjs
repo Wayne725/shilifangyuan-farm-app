@@ -144,6 +144,7 @@ async function fixture(t, width, { invalid = false, role = 'admin', legacyPoints
         active_campaigns: 3, pending_campaign_decisions: 1, voting_group_proposals: 2,
         voting_member_proposals: 2, invoice_followups: invoiceQueue.length,
       } });
+      if (path === '/v1/admin/invoice-number-status') return route.fulfill({ json: { exhausted_orders: 0, period: '202612', remaining: null, threshold: 100, low: false, checked_at: null } });
       if (path === '/v1/admin/order-search') {
         state.orderFilters = Object.fromEntries(url.searchParams);
         const items = state.orderFilters.invoice_followup === 'true'
@@ -639,7 +640,7 @@ for (const width of [1440, 390]) {
     await list.getByRole('link', { name: /進行中的活動.*共 7 人次報名/ }).waitFor();
     assert.equal(await list.getByRole('link').count(), 9);
     assert.equal(await list.getByRole('link', { name: /待確認成團|投票中的團購提案/ }).count(), 0);
-    assert.equal(state.reads.filter(path => path.startsWith('/v1/admin/')).join(','), '/v1/admin/today');
+    assert.equal(state.reads.filter(path => path.startsWith('/v1/admin/') && path !== '/v1/admin/invoice-number-status').join(','), '/v1/admin/today');
     await noOverflow(page);
     await list.getByRole('link', { name: /待審退單.*3 筆/ }).click();
     await page.getByText('沒有符合條件的訂單。').waitFor();

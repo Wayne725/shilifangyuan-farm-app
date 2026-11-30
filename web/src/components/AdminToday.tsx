@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, linkOptions } from "@tanstack/react-router";
 
 import { ApiError, apiFetch } from "../lib/api";
+import { InvoiceNumberAlert } from "./InvoiceNumberAlert";
 import { DataState, LoadingLines } from "./Shared";
 import "./AdminToday.css";
 
@@ -47,7 +48,9 @@ export function AdminToday({ adminId }: { adminId: string }) {
   }
 
   const visibleItems = workItems.filter(({ key }) => key !== "pending_order_cancellations" || counts.data.pending_order_cancellations > 0);
-  return <ul className="admin-today-grid" aria-label="今日待辦清單">
+  return <>
+  <InvoiceNumberAlert adminId={adminId} />
+  <ul className="admin-today-grid" aria-label="今日待辦清單">
     {visibleItems.map(({ key, label, unit, link }) => <li key={key}>
       <Link {...link} className="admin-today-card">
         <span>{label}</span>
@@ -56,5 +59,6 @@ export function AdminToday({ adminId }: { adminId: string }) {
         <span className="admin-today-arrow" aria-hidden="true"><ArrowRight size={20} /></span>
       </Link>
     </li>)}
-  </ul>;
+  </ul>
+  </>;
 }

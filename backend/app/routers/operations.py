@@ -15,6 +15,7 @@ from ..auth import require_admin
 from ..business_meals import TAIPEI, business_invoice_window_closed
 from ..config import Settings, get_settings
 from ..database import get_session
+from ..invoice_number_alerts import invoice_failure_hint, invoice_number_status, numbers_exhausted_order_count
 from ..invoice_timing import invoice_not_due
 from ..identity_numbers import next_identity_number
 from ..order_categories import OrderCategory, order_category_condition
@@ -146,7 +147,8 @@ async def list_failed_jobs(
                       "provider_message_id": delivery.get("message_id") if email_delivery_unknown(event) else None,
                       "order_category": "meal" if order and order.sales_channel.value == "meal_preorder" else "general" if order else "system",
                       **job_details(event, order)})
-    return {"items": items, "total": total, "limit": limit, "offset": offset}
+    return {"items": items, "total": total, "limit": limit, "offset": offset,
+            "invoice_numbers_exhausted_orders": await numbers_exhausted_order_count(session)}
 
 
 class FailedJobRetryRequest(AdminActionReason):
@@ -201,6 +203,7 @@ class AdminOrderRead(OrderRead):
     contact_phone: Optional[str] = None
     contact_phone_status: Literal["available", "missing", "unavailable"] = "missing"
     invoice_followup_reason: InvoiceFollowupReason | None = Field(default=None, exclude_if=lambda reason: reason is None)
+    invoice_failure_hint: str | None = Field(default=None, exclude_if=lambda hint: hint is None)
 
 
 def admin_order_read(order: Order, settings: Settings, invoice_followup_reason: InvoiceFollowupReason | None = None) -> AdminOrderRead:
@@ -226,7 +229,7 @@ def admin_order_read(order: Order, settings: Settings, invoice_followup_reason: 
     return AdminOrderRead(
         **data.model_dump(), customer_name=order.user.display_name if order.user else order.customer_name_snapshot or "現場客人",
         contact_phone=phone, contact_phone_status=phone_status,
-        invoice_followup_reason=invoice_followup_reason,
+        invoice_followup_reason=invoice_followup_reason, invoice_failure_hint=invoice_failure_hint(order),
     )
 
 
@@ -331,6 +334,17 @@ async def read_admin_today(
 ) -> dict[str, int]:
     response.headers["Cache-Control"] = "no-store"
     return await admin_today_counts(session)
+
+
+@operations_router.get("/v1/admin/invoice-number-status")
+async def read_invoice_number_status(
+    response: Response,
+    _admin: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    return await invoice_number_status(session, settings)
 
 
 def _cipher(settings: Settings):

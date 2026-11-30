@@ -1,0 +1,35 @@
+.invoice-number-alert {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-left: 4px solid var(--brass);
+  color: var(--ink);
+  background: var(--paper-light);
+  line-height: 1.6;
+}
+
+.invoice-number-alert.is-exhausted {
+  border-left-color: var(--clay);
+  color: #7b3e31;
+  background: #f0ddd5;
+}
+
+.invoice-number-alert strong {
+  font-size: 1.1rem;
+}
+
+.invoice-number-alert p {
+  margin: 0;
+}
+
+.invoice-number-alert small {
+  color: var(--ink-soft);
+}
+
+.invoice-number-alert a {
+  justify-self: start;
+  color: inherit;
+  font-weight: 700;
+}

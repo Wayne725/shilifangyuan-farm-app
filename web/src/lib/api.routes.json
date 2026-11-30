@@ -40,6 +40,7 @@
   "GET /v1/admin/financial-statements/{batch_id}/original",
   "GET /v1/admin/financial-statements/{batch_id}/reconciliation.csv",
   "GET /v1/admin/help",
+  "GET /v1/admin/invoice-number-status",
   "GET /v1/admin/invoice-register",
   "GET /v1/admin/invoice-register.csv",
   "GET /v1/admin/manual-invoice-records",

@@ -40,6 +40,7 @@ interface AdminOrder extends Order {
   contact_phone: string | null;
   contact_phone_status: "available" | "missing" | "unavailable";
   invoice_followup_reason?: InvoiceFollowupReason;
+  invoice_failure_hint?: string;
 }
 
 interface AdminOrderPage {
@@ -267,6 +268,7 @@ function AdminOrdersPanel({ adminId, q, queue, initialOrderId, orderAccess }: {
             <OrderStatusBadge kind="invoice" status={order.invoice_status} />
             {order.sales_channel !== "meal_preorder" && order.shipment && <span className="system-state"><Truck size={16} />{shippingChannelLabels[order.shipment.channel]} · {shipmentStatusLabel(order.shipment.status)}</span>}
           </div>
+          {order.invoice_failure_hint && <p className="form-error invoice-failure-hint">{order.invoice_failure_hint}</p>}
           {order.invoice_followup_reason && <InvoiceFollowupAction reason={order.invoice_followup_reason} invoice={order.invoice} />}
           <InvoiceTaxSummary variant="card" items={order.items} memberTaxExempt={order.member_tax_exempt_snapshot} shippingFee={order.sales_channel === "meal_preorder" ? undefined : order.shipment?.shipping_fee} taxAmount={order.tax_amount} invoiceTax={order.invoice_tax} invoiceStatus={order.invoice_status} />
           <AdminOrderAction

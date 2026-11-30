@@ -111,6 +111,7 @@ function MealOperationOrder({ item }: { item: MealAdminOrderItem }) {
     <p>餐具：{order.needs_utensils ? "需要餐具" : "不需要餐具"}</p>
     <p>{order.items.map((meal) => `${meal.meal_name} × ${meal.quantity}`).join("、")}</p>
     <div className="operation-state"><OrderStatusBadge kind="payment" status={order.payment_status} label={order.payment_status === "expired" && !order.cancelled_at ? "付款逾期" : undefined} /><OrderStatusBadge kind="fulfillment" status={order.cancelled_at ? "cancelled" : order.fulfillment_status} label={order.cancelled_at ? "已取消" : Date.parse(order.pickup_end) <= Date.now() ? "取餐時段已結束" : fulfillmentLabels[order.fulfillment_status] || "狀態待確認"} /><OrderStatusBadge kind="invoice" status={order.invoice_status} /></div>
+    {item.invoice_failure_hint && <p className="form-error invoice-failure-hint">{item.invoice_failure_hint}</p>}
     {cancellation && <p className="meal-order-review-status">{reviewLabels[cancellation.status]}{cancellation.status === "pending" && "，訂單尚未取消"}</p>}
     <p>付款方式：{mealPaymentMethodLabel(order)}</p>
     <AdminLineReminder item={item} />

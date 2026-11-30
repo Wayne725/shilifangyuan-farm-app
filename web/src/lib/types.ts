@@ -706,6 +706,7 @@ export interface MealAdminOrderItem {
   meal_period?: string | null;
   line_status?: LineReachStatus;
   line_last_message?: MealAdminLineMessage | null;
+  invoice_failure_hint?: string;
 }
 
 export interface MealAdminOrderPage {
