@@ -502,7 +502,6 @@ class RayGateAdapter:
             "pay_type",
             "return_code",
             "message",
-            "transaction_time",
             "store_name",
             "store_code",
             "status",
@@ -522,7 +521,8 @@ class RayGateAdapter:
                 payload, "return_code", 8, "payment result"
             ),
             message=_required_string(payload, "message", 100, "payment result"),
-            transaction_time=_required_string(
+            # LINE Pay results can arrive paid with transaction_time null; the receipt time is used instead.
+            transaction_time=_optional_string(
                 payload, "transaction_time", 20, "payment result"
             ),
             store_name=_required_string(
@@ -553,7 +553,7 @@ class RayGateAdapter:
             raise IntegrationResponseError("Invalid RayGate payment status")
         if result.pay_type not in SUPPORTED_PAYMENT_TYPES:
             raise IntegrationResponseError("Unsupported RayGate payment type")
-        if not _is_supported_transaction_time(result.transaction_time):
+        if result.transaction_time and not _is_supported_transaction_time(result.transaction_time):
             raise IntegrationResponseError("Invalid RayGate transaction_time")
         if status == 3 and not result.associated_order_id:
             raise IntegrationResponseError(

@@ -222,6 +222,36 @@ def test_callback_verifies_envelope_store_and_normalizes_result() -> None:
     assert canonical["PaymentDisposition"] == "paid"
 
 
+@pytest.mark.parametrize("missing", [None, "absent"])
+def test_paid_linepay_result_without_transaction_time_is_still_paid(missing) -> None:
+    adapter = RayGateAdapter(raygate_settings())
+    values = payment_result(transaction_time=missing)
+    if missing == "absent":
+        values.pop("transaction_time")
+    transaction_data = adapter.encrypt_transaction(values)
+
+    result = adapter.verify_callback(
+        {"TransactionData": transaction_data, "HashDigest": hash_digest(transaction_data)},
+        RAYGATE_IDENTIFIER,
+    )
+
+    assert result.disposition == "paid"
+    assert result.transaction_time == ""
+    assert result.to_canonical_payload()["PaymentDate"] == ""
+
+
+@pytest.mark.parametrize("value", ["2026-09-02T12:30:00+08:00", "bad", 20260902])
+def test_callback_rejects_unknown_transaction_time_formats(value) -> None:
+    adapter = RayGateAdapter(raygate_settings())
+    transaction_data = adapter.encrypt_transaction(payment_result(transaction_time=value))
+
+    with pytest.raises(IntegrationResponseError):
+        adapter.verify_callback(
+            {"TransactionData": transaction_data, "HashDigest": hash_digest(transaction_data)},
+            RAYGATE_IDENTIFIER,
+        )
+
+
 def test_callback_does_not_treat_created_order_as_paid() -> None:
     adapter = RayGateAdapter(raygate_settings())
     transaction_data = adapter.encrypt_transaction(payment_result(status=1))
