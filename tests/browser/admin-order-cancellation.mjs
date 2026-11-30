@@ -80,6 +80,7 @@ async function fixture(t, { role = 'admin', width = 1280, phone = '', channel = 
       unpaid_business_orders: 0, pending_activity_refunds: 0, active_activities: 0, active_activity_registrations: 0,
       active_campaigns: 0, pending_campaign_decisions: 0, voting_group_proposals: 0, voting_member_proposals: 0, invoice_followups: 0,
     } });
+    if (path === '/v1/admin/invoice-number-status') return route.fulfill({ json: { exhausted_orders: 0, period: '202612', remaining: null, threshold: 100, low: false, checked_at: null } });
     if (path === '/v1/admin/order-search') {
       state.orderSearches.push(Object.fromEntries(url.searchParams));
       return route.fulfill({ json: { items: [state.order], total: 1, offset: 0, limit: 12 } });

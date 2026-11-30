@@ -8,6 +8,7 @@ import { OrderCategoryFilter } from "./OrderCategoryFilter";
 import { AdminReconciliationStatus } from "./AdminReconciliationStatus";
 import { orderCategoryLabels, type IssueOrderCategory } from "../lib/order-category";
 import { OptionalMark } from "./OptionalMark";
+import { invoiceNumbersExhaustedCopy } from "./InvoiceNumberAlert";
 
 interface FailedJob {
   order_category?: IssueOrderCategory;
@@ -31,7 +32,7 @@ export function AdminFailurePanel() {
   const [notice, setNotice] = useState("");
   const query = useQuery({
     queryKey: ["admin-failed-jobs", search, kind, offset, orderCategory],
-    queryFn: ({ signal }) => access.request<{ items: FailedJob[]; total: number }>(`/v1/admin/failed-jobs?q=${encodeURIComponent(search)}&kind=${kind}&order_category=${orderCategory}&limit=10&offset=${offset}`, { signal }),
+    queryFn: ({ signal }) => access.request<{ items: FailedJob[]; total: number; invoice_numbers_exhausted_orders?: number }>(`/v1/admin/failed-jobs?q=${encodeURIComponent(search)}&kind=${kind}&order_category=${orderCategory}&limit=10&offset=${offset}`, { signal }),
     enabled: !access.denied,
     refetchInterval: access.denied ? false : 30000,
     retry: (failureCount) => !access.isDenied() && failureCount < 1,
@@ -46,6 +47,11 @@ export function AdminFailurePanel() {
   </section>;
   return <section className="admin-failure-panel">
     <h2>待處理問題</h2>
+    {!!query.data?.invoice_numbers_exhausted_orders && <section className="invoice-number-alert is-exhausted" role="alert" aria-label="發票號碼提醒">
+      <strong>發票號碼已用完</strong>
+      <p>{invoiceNumbersExhaustedCopy}</p>
+      <p>目前有 {query.data.invoice_numbers_exhausted_orders} 筆已付款訂單還沒開出發票；系統還在自動重試的訂單不會列在下方，用完重試次數才會出現並可按重試。</p>
+    </section>}
     <AdminReconciliationStatus access={access} />
     <OrderCategoryFilter value={orderCategory} includeSystem onChange={(value) => { setOrderCategory(value); setOffset(0); setNotice(""); }} />
     <form className="failed-job-search" onSubmit={(event) => { event.preventDefault(); setSearch(input.trim()); setOffset(0); setNotice(""); }}>
