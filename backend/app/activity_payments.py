@@ -312,7 +312,7 @@ def invalidate_unpaid_proof(attempt, payload):
 
 
 async def apply_callback(session, repository, attempt, payload):
-    from .integrations.payment_service import _provider_payment_time
+    from .integrations.payment_service import _deadline_payment_time, _provider_payment_time
     charge = await lock_activity_payment_subject(session, attempt.activity_charge_id)
     disposition = payload.get("PaymentDisposition")
     if disposition == "refunded":
@@ -349,12 +349,13 @@ async def apply_callback(session, repository, attempt, payload):
     await repository._assign_provider_trade_no(attempt, payload)
     now = datetime.now(timezone.utc)
     paid_at = _provider_payment_time(payload) or now
+    deadline_time = _deadline_payment_time(attempt, payload)
     attempt.paid_at = paid_at
     attempt.unpaid_verified_at = attempt.settlement_unknown_since = None
     registration, activity = charge.registration, charge.activity
     accepted = (seat_matches(charge, registration) and registration.status == RegistrationStatus.PENDING_PAYMENT
         and activity.status == ActivityStatus.PUBLISHED and charge.payment_status == PaymentStatus.PENDING
-        and paid_at <= aware(charge.expires_at))
+        and deadline_time <= aware(charge.expires_at))
     if accepted:
         attempt.status = charge.payment_status = PaymentStatus.PAID
         charge.paid_at = paid_at
