@@ -299,3 +299,30 @@ async def test_admin_search_category_payment_and_item_search_cover_all_pages(dat
         assert [row["id"] for row in meal_page.json()["items"]] == [meal.id]
         for params in [{"order_category": "bad"}, {"payment_status": "bad"}]:
             assert (await client.get("/v1/admin/order-search", params=params, headers=headers)).status_code == 422
+
+
+async def test_admin_search_business_meal_category_only_lists_business_meals(database_session):
+    from app.models import InvoiceBuyerType, PaymentMethod
+    from tests.test_meal_cancellation_review import seed_cancellation_order
+
+    c = await seed_cancellation_order(database_session)
+    business = Order(
+        order_number="CATEGORY-BUSINESS-MEAL", user_id=c.buyer.id, order_kind=c.order.order_kind,
+        sales_channel=SalesChannel.MEAL_PREORDER, meal_event=c.event, fulfillment_method=c.order.fulfillment_method,
+        membership_type_snapshot=c.order.membership_type_snapshot, amount_total=100, contact_email="business-buyer@example.com",
+        meal_booking_type="business", payment_method=PaymentMethod.CASH_ON_PICKUP,
+        invoice_buyer_type=InvoiceBuyerType.COMPANY, invoice_handling="pickup_day", invoice_issue_after=c.now,
+        invoice_buyer_tax_id="12345678", invoice_buyer_name="會餐分類公司",
+    )
+    c.order.contact_email = "personal-buyer@example.com"
+    database_session.add(business)
+    await database_session.commit()
+    async with api_test_context(database_session, [operations_router], settings=make_test_settings()) as client:
+        headers = auth_headers(c.admin)
+        business_page = await client.get("/v1/admin/order-search", params={"order_category": "business_meal"}, headers=headers)
+        assert business_page.status_code == 200, business_page.text
+        assert [row["id"] for row in business_page.json()["items"]] == [business.id]
+        meal_page = await client.get("/v1/admin/order-search", params={"order_category": "meal"}, headers=headers)
+        assert {row["id"] for row in meal_page.json()["items"]} == {c.order.id, business.id}
+        general_page = await client.get("/v1/admin/order-search", params={"order_category": "general"}, headers=headers)
+        assert general_page.json()["total"] == 0

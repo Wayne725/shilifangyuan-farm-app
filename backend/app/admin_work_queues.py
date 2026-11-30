@@ -46,6 +46,18 @@ def pending_order_cancellation():
         Order.cancellation_requests.any(MealCancellationRequest.status == "pending"))
 
 
+def unpaid_standard_meal_order():
+    """Standard online meal orders that never received payment; the admin lists hide them unless asked.
+
+    Cash-on-pickup orders stay visible: they are confirmed bookings that are paid at the counter."""
+    return and_(
+        Order.sales_channel == SalesChannel.MEAL_PREORDER,
+        Order.meal_booking_type != "business",
+        or_(Order.payment_method.is_(None), Order.payment_method != PaymentMethod.CASH_ON_PICKUP),
+        Order.payment_status.in_({PaymentStatus.PENDING, PaymentStatus.EXPIRED, PaymentStatus.FAILED}),
+    )
+
+
 def unpaid_business_order():
     return and_(
         Order.sales_channel == SalesChannel.MEAL_PREORDER,

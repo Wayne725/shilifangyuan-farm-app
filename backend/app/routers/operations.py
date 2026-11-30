@@ -5,12 +5,12 @@ from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import case, func, not_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from ..admin_work_queues import InvoiceFollowupReason, admin_today_counts, invoice_followup_conditions, pending_order_cancellation, unpaid_business_order
+from ..admin_work_queues import InvoiceFollowupReason, admin_today_counts, invoice_followup_conditions, pending_order_cancellation, unpaid_business_order, unpaid_standard_meal_order
 from ..auth import require_admin
 from ..business_meals import TAIPEI, business_invoice_window_closed
 from ..config import Settings, get_settings
@@ -240,7 +240,7 @@ class AdminOrderPage(BaseModel):
     offset: int
 
 
-OrderSearchCategory = OrderCategory | Literal["daily", "group"]
+OrderSearchCategory = OrderCategory | Literal["daily", "group", "business_meal"]
 OrderSearchDate = Annotated[date, Query(ge=date(2, 1, 1), le=date(9998, 12, 31))]
 
 
@@ -252,6 +252,7 @@ async def search_admin_orders(
     cancellation_pending: bool = False,
     business_unpaid: bool = False,
     invoice_followup: bool = False,
+    hide_unpaid_standard_meals: bool = False,
     order_category: OrderSearchCategory = "all",
     payment_status: Optional[PaymentStatus] = None,
     refunds_only: bool = False,
@@ -270,6 +271,8 @@ async def search_admin_orders(
     if order_category in {"daily", "group"}:
         channel = SalesChannel.REGULAR if order_category == "daily" else SalesChannel.GROUP
         query = select(Order).where(Order.sales_channel == channel)
+    elif order_category == "business_meal":
+        query = select(Order).where(Order.sales_channel == SalesChannel.MEAL_PREORDER, Order.meal_booking_type == "business")
     else:
         query = select(Order).where(order_category_condition(order_category))
     if starts_on or ends_on:
@@ -285,6 +288,8 @@ async def search_admin_orders(
             query = query.where(date_column < datetime.combine(ends_on + timedelta(days=1), time.min, TAIPEI).astimezone(timezone.utc))
     if business_unpaid:
         query = query.where(unpaid_business_order())
+    if hide_unpaid_standard_meals:
+        query = query.where(not_(unpaid_standard_meal_order()))
     followup = invoice_followup_conditions(session, datetime.now(timezone.utc)) if invoice_followup else None
     if followup is not None:
         query = query.where(or_(*followup.values()))

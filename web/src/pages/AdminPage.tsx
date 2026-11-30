@@ -20,6 +20,7 @@ import { AdminOrderPrint } from "../components/AdminOrderPrint";
 import { AdminStatusQuery } from "../components/AdminStatusQuery";
 import { OrderStatusBadge } from "../components/OrderStatusBadge";
 import { InvoiceTaxSummary } from "../components/InvoiceTaxSummary";
+import { OrderToneLegend, OrderToneTag, hiddenUnpaidMealsNote, orderToneClass } from "../components/OrderTone";
 import "./AdminOrderOperations.css";
 import { useAuth } from "../context/AuthContext";
 import { formatDate, formatMoney } from "../lib/api";
@@ -57,6 +58,7 @@ const orderSearchCategories = {
   daily: "日常選品",
   group: "共同購買",
   meal: orderCategoryLabels.meal,
+  business_meal: "會餐",
 } as const;
 type OrderSearchCategory = keyof typeof orderSearchCategories;
 type OrderSearchPeriod = { basis: "ordered" | "pickup"; start: string; end: string };
@@ -149,6 +151,8 @@ function AdminOrdersPanel({ adminId, q, queue, initialOrderId, orderAccess }: {
   }
   if (businessUnpaid) params.set("business_unpaid", "true");
   if (invoiceFollowup) params.set("invoice_followup", "true");
+  const hideUnpaidStandardMeals = !orderSearch && !orderId && orderPayment !== "pending" && !cancellationPending && !invoiceFollowup && !businessUnpaid;
+  if (hideUnpaidStandardMeals) params.set("hide_unpaid_standard_meals", "true");
   const orderQuery = useQuery({
     queryKey: ["admin-orders", adminId, params.toString()],
     queryFn: async ({ signal }) => {
@@ -192,20 +196,20 @@ function AdminOrdersPanel({ adminId, q, queue, initialOrderId, orderAccess }: {
   return orderAccess.denied
     ? <DataState kind="error" title="管理權限待重新驗證" detail="請重新整理頁面並確認管理者登入狀態。" />
     : <section className="admin-orders-panel">
-    <label className="field order-category-filter"><span>訂單分類</span>
-      <select value={orderCategory} onChange={(event) => {
-        const category = event.target.value as OrderSearchCategory;
-        setOrderCategory(category);
-        setOrderOffset(0);
-        if (category === "daily" || category === "group") {
-          setBusinessUnpaid(false);
-          setPeriodInput(current => ({ ...current, basis: "ordered" }));
-          setPeriod(current => ({ ...current, basis: "ordered" }));
-        }
-      }}>
-        {Object.entries(orderSearchCategories).map(([category, label]) => <option key={category} value={category}>{label}</option>)}
-      </select>
-    </label>
+    <div className="tab-list admin-order-category-tabs" role="group" aria-label="訂單分類">
+      {(Object.entries(orderSearchCategories) as Array<[OrderSearchCategory, string]>).map(([category, label]) => <button key={category} type="button"
+        aria-pressed={orderCategory === category} data-state={orderCategory === category ? "active" : "inactive"}
+        onClick={() => {
+          if (category === orderCategory) return;
+          setOrderCategory(category);
+          setOrderOffset(0);
+          if (category === "daily" || category === "group") {
+            setBusinessUnpaid(false);
+            setPeriodInput(current => ({ ...current, basis: "ordered" }));
+            setPeriod(current => ({ ...current, basis: "ordered" }));
+          }
+        }}>{label}</button>)}
+    </div>
     {orderQuery.isPending && <LoadingLines count={4} />}
     {orderQuery.isError && <DataState kind="error" title="訂單資料無法讀取" detail={orderQuery.error.message} />}
     <form className="admin-order-search" onSubmit={(event) => {
@@ -231,15 +235,18 @@ function AdminOrdersPanel({ adminId, q, queue, initialOrderId, orderAccess }: {
         setCancellationPending(false);
         setOrderOffset(0);
       }}>清除退單待審篩選</button>}
-      <label className="check-field"><input type="checkbox" checked={businessUnpaid} onChange={event => { setBusinessUnpaid(event.target.checked); setOrderOffset(0); if (event.target.checked) { setOrderCategory("meal"); setOrderPayment(""); setInvoiceFollowup(false); } }} />會餐未付款</label>
+      <label className="check-field"><input type="checkbox" checked={businessUnpaid} onChange={event => { setBusinessUnpaid(event.target.checked); setOrderOffset(0); if (event.target.checked) { setOrderCategory(current => current === "business_meal" ? current : "meal"); setOrderPayment(""); setInvoiceFollowup(false); } }} />會餐未付款</label>
       {invoiceFollowup && <label className="check-field"><input type="checkbox" checked onChange={() => { setInvoiceFollowup(false); setOrderOffset(0); }} />發票待合作社處理</label>}
       <button className="button button-quiet" type="submit">搜尋</button>
       <button className="button button-quiet" type="button" onClick={() => { setOrderSearchInput(""); setOrderSearch(""); setOrderId(undefined); setOrderPayment(""); setPeriodInput(emptyOrderPeriod); setPeriod(emptyOrderPeriod); setCancellationPending(false); setBusinessUnpaid(false); setInvoiceFollowup(false); setOrderOffset(0); }}>清除查詢</button>
     </form>
+    {hideUnpaidStandardMeals && (orderCategory === "all" || orderCategory === "meal") && <p className="admin-hidden-unpaid-note">{hiddenUnpaidMealsNote}</p>}
+    {!orderQuery.isError && Boolean(orderQuery.data?.items.length) && <OrderToneLegend />}
     <div className="operations-list">
       {!orderQuery.isError && orderQuery.data?.items.map((order) => (
-        <article key={order.id}>
+        <article key={order.id} className={orderToneClass(order) || undefined}>
           <div className="operation-title">
+            <OrderToneTag order={order} />
             <span>{order.sales_channel === "meal_preorder"
               ? `${orderCategoryLabels.meal} · 下單日 ${formatMealDate(order.created_at)}`
               : `${orderSearchCategories[order.sales_channel === "group" ? "group" : "daily"]} · ${formatDate(order.created_at)}`}</span>

@@ -1,0 +1,73 @@
+.order-tone {
+  border-left: 8px solid var(--order-tone);
+  background: var(--order-tone-tint);
+}
+
+.order-tone.order-tone-business {
+  --order-tone: #9c5700;
+  --order-tone-tint: #f6dcae;
+}
+
+.order-tone.order-tone-business-paid {
+  --order-tone: #1f6b3d;
+  --order-tone-tint: #d3eadb;
+}
+
+.order-tone-tag.order-tone-tag {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 3px 12px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.6;
+  color: #fff;
+  border: 0;
+}
+
+.order-tone-tag.order-tone-tag-business {
+  background: #9c5700;
+}
+
+.order-tone-tag.order-tone-tag-business-paid {
+  background: #1f6b3d;
+}
+
+.order-tone-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+
+.order-tone-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.order-tone-swatch.order-tone-swatch {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+}
+
+.operations-list > article.order-tone,
+.meal-operation-order.order-tone {
+  padding-right: 14px;
+  padding-left: 16px;
+}
+
+.order-tone-swatch-business { background: #9c5700; }
+.order-tone-swatch-business-paid { background: #1f6b3d; }
+
+.admin-hidden-unpaid-note {
+  margin: 0 0 10px;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
