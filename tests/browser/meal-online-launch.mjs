@@ -140,7 +140,7 @@ test('390px 正式 UUID 場次顯示完整臺灣時段，一次預訂只建立�
   await verifyMobileOnlineOnly(page, state, content);
   assert.deepEqual(state.mutations, []);
   await page.getByRole('button', { name: `增加${mealName}`, exact: true }).click();
-  await page.getByRole('combobox', { name: /^預計取餐時間/ }).selectOption('2026-09-14T11:00');
+  await page.getByRole('combobox', { name: /^預計取餐時間/ }).selectOption('2026-09-14T11:30');
   await content.locator('.offer-total dd').getByText('$1', { exact: true }).waitFor();
   await verifyMobileOnlineOnly(page, state, content);
   await page.getByRole('button', { name: '預訂並前往線上付款', exact: true }).click();
@@ -151,7 +151,7 @@ test('390px 正式 UUID 場次顯示完整臺灣時段，一次預訂只建立�
   assert.equal(state.mutations[0].body.contact_email, 'buyer@example.test');
   assert.equal(state.mutations[0].body.invoice_buyer_type, 'personal');
   assert.equal(state.mutations[0].body.invoice_carrier_type, 'cloud');
-  assert.equal(state.mutations[0].body.pickup_at, new Date(mealEvent.pickup_starts_at).toISOString());
+  assert.equal(state.mutations[0].body.pickup_at, '2026-09-14T03:30:00.000Z');
   assert.equal(state.mutations[0].body.payment_method, 'online');
   assert.equal(state.mutations[0].body.contact_phone, '0912345678');
   assert.ok(state.quotes.length >= 1);
@@ -165,7 +165,7 @@ test('390px 便當日期摘要保留首末取餐時段並連到原 UUID 場次',
   await page.goto(`${base}/shop`);
   await page.getByRole('tab', { name: '便當預購', exact: true }).click();
   const calendar = page.getByRole('region', { name: '便當日期與取餐時間' });
-  const first = calendar.getByRole('link', { name: `${mealEvent.location} 11:00 取餐`, exact: true });
+  const first = calendar.getByRole('link', { name: `${mealEvent.location} 11:30 取餐`, exact: true });
   await first.waitFor();
   assert.equal(await calendar.getByRole('link', { name: `${mealEvent.location} 13:00 取餐`, exact: true }).count(), 1);
   assert.equal(new URL(await first.getAttribute('href'), base).pathname, `/meals/${eventId}`);

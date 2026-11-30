@@ -188,7 +188,7 @@ test('管理員預設採後端工作日，週末須明確改特殊加開才可�
   await page.getByText('建立便當場次', { exact: true }).filter({ visible: true }).click();
   const form = page.locator('form').filter({ has: page.getByRole('heading', { name: '建立便當場次', exact: true }) });
   await form.getByLabel('取餐開始（台灣時間）', { exact: true }).waitFor().catch(async error => { t.diagnostic(await page.locator('body').innerText()); t.diagnostic(JSON.stringify(unknown)); throw error; });
-  await page.waitForFunction(() => [...document.querySelectorAll('label')].find(e => e.textContent === '取餐開始（台灣時間）')?.querySelector('input')?.value === '2026-11-09T11:00');
+  await page.waitForFunction(() => [...document.querySelectorAll('label')].find(e => e.textContent === '取餐開始（台灣時間）')?.querySelector('input')?.value === '2026-11-09T11:30');
   assert.equal(await form.getByLabel('開放預訂（台灣時間）', { exact: true }).inputValue(), '2026-11-06T00:00');
   assert.equal(await form.getByLabel('預訂截止（台灣時間）', { exact: true }).inputValue(), '2026-11-08T20:00');
   await form.getByLabel('場次名稱', { exact: true }).fill('週六特殊餐');
@@ -234,7 +234,7 @@ for (const width of [390, 1440]) {
     await next.click();
     const lunch = page.getByRole('group', { name: '午餐', exact: true });
     const dinner = page.getByRole('group', { name: '晚餐', exact: true });
-    assert.equal(await lunch.getByLabel('取餐開始', { exact: true }).inputValue(), '11:00');
+    assert.equal(await lunch.getByLabel('取餐開始', { exact: true }).inputValue(), '11:30');
     assert.equal(await lunch.getByLabel('取餐結束', { exact: true }).inputValue(), '13:00');
     assert.equal(await dinner.getByLabel('取餐開始', { exact: true }).inputValue(), '16:30');
     assert.equal(await dinner.getByLabel('取餐結束', { exact: true }).inputValue(), '18:00');

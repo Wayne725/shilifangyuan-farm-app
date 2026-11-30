@@ -319,11 +319,12 @@ async def test_selected_pickup_time_is_saved_and_visible_to_buyer_and_admin(preo
 
 
 @pytest.mark.asyncio
-async def test_legacy_client_defaults_to_pickup_start(preorder_context):
+async def test_legacy_client_defaults_to_first_pickup_slot(preorder_context):
     client, _session, _admin, buyer, event, body = preorder_context
+    slots = (await client.get(f"/v1/meal-events/{event.id}")).json()["pickup_slots"]
     created = await client.post(f"/v1/meal-events/{event.id}/orders", json=body, headers=auth_headers(buyer))
     assert created.status_code == 201
-    assert created.json()["pickup_at"] == created.json()["pickup_start"]
+    assert created.json()["pickup_at"] == slots[0]
 
 
 @pytest.mark.asyncio

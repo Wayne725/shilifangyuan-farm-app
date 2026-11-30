@@ -43,15 +43,15 @@ test("台灣今天只能訂明天，今日及後天場次均不接受預訂", ()
 test("縮短供餐窗口後，後端時段與舊最後時段都不能超過核銷結束", () => {
   for (const pickup_slots of [undefined, ["2026-09-18T11:00:00+08:00", "2026-09-18T11:30:00+08:00", "2026-09-18T12:00:00+08:00", "2026-09-18T12:30:00+08:00", "2026-09-18T13:00:00+08:00"]]) {
     const event = mealEvent({ pickup_slot_ends_at: "2026-09-18T13:00:00+08:00", pickup_ends_at: "2026-09-18T12:00:00+08:00", pickup_slots });
-    assert.deepEqual(pickupTimeOptions(event, NOW).map(({ label }) => label), ["11:00", "11:30"]);
+    assert.deepEqual(pickupTimeOptions(event, NOW).map(({ label }) => label), ["11:30"]);
   }
 });
 
-test("午餐固定五個半小時時段，包含13:00，不提供13:30", () => {
+test("午餐固定四個半小時時段，從11:30起並包含13:00，不提供11:00與13:30", () => {
   const options = pickupTimeOptions(mealEvent(), NOW);
-  assert.deepEqual(options.map((option) => option.label), ["11:00", "11:30", "12:00", "12:30", "13:00"]);
+  assert.deepEqual(options.map((option) => option.label), ["11:30", "12:00", "12:30", "13:00"]);
   assert.equal(validPickupTime("2026-09-18T13:00", mealEvent(), NOW), true);
-  for (const value of ["2026-09-18T11:10", "2026-09-18T12:15", "2026-09-18T13:30", "bad", ""]) {
+  for (const value of ["2026-09-18T11:00", "2026-09-18T11:10", "2026-09-18T12:15", "2026-09-18T13:30", "bad", ""]) {
     assert.equal(validPickupTime(value, mealEvent(), NOW), false);
   }
 });
@@ -69,7 +69,7 @@ test("時段與既有場次窗口取交集，不從11:10錯排半小時", () => 
 });
 
 for (const [period, start, close, expected] of [
-  ["lunch", "11:00", "13:00", ["11:00", "11:30", "12:00", "12:30"]],
+  ["lunch", "11:00", "13:00", ["11:30", "12:00", "12:30"]],
   ["dinner", "16:30", "18:00", ["16:30", "17:00", "17:30"]],
 ]) {
   test(`${period} 舊場次的實際結束時間不提供為可選時段`, () => {
@@ -85,7 +85,7 @@ test("官方最後取餐時段可包含端點，並限制前端備援時段", ()
   const event = mealEvent({ pickup_slot_ends_at: "2026-09-18T13:00:00+08:00" });
   assert.equal(validPickupTime("2026-09-18T13:00", event, NOW), true);
   event.pickup_slot_ends_at = "2026-09-18T12:30:00+08:00";
-  assert.deepEqual(pickupTimeOptions(event, NOW).map((option) => option.label), ["11:00", "11:30", "12:00", "12:30"]);
+  assert.deepEqual(pickupTimeOptions(event, NOW).map((option) => option.label), ["11:30", "12:00", "12:30"]);
   assert.equal(validPickupTime("2026-09-18T13:00", event, NOW), false);
 });
 
@@ -192,7 +192,7 @@ test("取餐選單合併午晚時段，保留各自場次、地點與售完狀�
   const lunch = mealEvent();
   const dinner = mealEvent({ id: "dinner", meal_period: "dinner", pickup_starts_at: "2026-09-18T16:30:00+08:00", pickup_ends_at: "2026-09-18T18:30:00+08:00", offerings: [{ id: "dinner-dish", is_active: true, available_quantity: 0 }] });
   const choices = mealPickupChoices([dinner, lunch, mealEvent({ id: "hidden", status: "draft" })], "2026-09-18", NOW);
-  assert.deepEqual(choices.map((row) => row.label), ["11:00", "11:30", "12:00", "12:30", "13:00", "16:30", "17:00", "17:30", "18:00"]);
+  assert.deepEqual(choices.map((row) => row.label), ["11:30", "12:00", "12:30", "13:00", "16:30", "17:00", "17:30", "18:00"]);
   assert.equal(choices[0].eventId, lunch.id);
   assert.equal(choices[0].status, "可預訂");
   assert.equal(choices.at(-1).eventId, dinner.id);

@@ -80,7 +80,7 @@ function periodDraft(period: Period, schedule?: MealSchedule): PeriodDraft {
   return {
     title: schedule?.title ?? "",
     location: schedule?.location ?? "清華大學",
-    start: schedule?.pickup_start_time.slice(0, 5) ?? (period === "lunch" ? "11:00" : "16:30"),
+    start: schedule?.pickup_start_time.slice(0, 5) ?? (period === "lunch" ? "11:30" : "16:30"),
     end: schedule?.pickup_end_time.slice(0, 5) ?? (period === "lunch" ? "13:00" : "18:00"),
     enabled: schedule?.enabled ?? false,
     autoPublish: schedule?.auto_publish ?? false,

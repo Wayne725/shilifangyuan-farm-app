@@ -10,7 +10,7 @@ from .models import MealEvent
 TAIPEI = ZoneInfo("Asia/Taipei")
 MEAL_ORDER_CUTOFF = time(20)
 MEAL_PICKUP_TIMES = {
-    "lunch": (time(11), time(13)),
+    "lunch": (time(11, 30), time(13)),
     "dinner": (time(16, 30), time(18)),
 }
 
