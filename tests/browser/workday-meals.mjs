@@ -32,6 +32,7 @@ async function fixture(t, width, { events = [event('monday', '2026-11-09')], now
     if (method === 'GET') {
       if (url.pathname === '/v1/meal-checkout/contact') return route.fulfill({ json: { phone: '0912345678' } });
       if (url.pathname === '/v1/meal-announcements') return route.fulfill({ json: [] });
+      if (url.pathname === '/v1/auth/line/status') return route.fulfill({ json: { ready: false, linked: false } });
       if (url.pathname === '/v1/platform') return route.fulfill({ json: { orders_open: true, closed_message: '', support_phone: '' } });
       if (url.pathname === '/v1/meal-events/calendar') return route.fulfill({ json: mealCalendarFixture(events) });
       const detail = events.find(({ id }) => url.pathname === `/v1/meal-events/${id}`);
