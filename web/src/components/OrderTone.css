@@ -65,3 +65,9 @@
 
 .order-tone-swatch-business { background: #9c5700; }
 .order-tone-swatch-business-paid { background: #1f6b3d; }
+
+.admin-hidden-unpaid-note {
+  margin: 0 0 10px;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}

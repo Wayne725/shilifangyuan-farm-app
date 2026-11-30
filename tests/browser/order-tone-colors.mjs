@@ -18,6 +18,9 @@ function meal(id, payment, extra = {}) {
     ...extra };
 }
 const meals = [meal('UNPAID', 'pending', business), meal('PAID', 'paid', business), meal('PERSONAL', 'paid')];
+const waiting = meal('WAITING', 'pending');
+const unpaidStandard = (order) => order.meal_booking_type !== 'business' && ['pending', 'failed', 'expired'].includes(order.payment_status);
+const hiddenNote = '線上付款未完成的一般便當訂單不會列出；輸入訂單編號、姓名或 Email 搜尋，或付款狀態選「待付款／未支付」就能查到。';
 const retail = { ...meal('RETAIL', 'paid'), sales_channel: 'regular', fulfillment_method: 'cooperative_pickup', fulfillment_status: 'pending_confirmation', meal_event_title: undefined, fulfillment: undefined };
 const expected = {
   'TONE-UNPAID': ['business', '會餐未付款'],
@@ -29,7 +32,7 @@ async function fixture(t, width) {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.BROWSER_EXECUTABLE });
   t.after(() => browser.close());
   const context = await browser.newContext({ viewport: { width, height: 900 }, timezoneId: 'Asia/Taipei', serviceWorkers: 'block', reducedMotion: 'reduce' });
-  const state = { orderQueries: [], errors: [], unknown: [], writes: [] };
+  const state = { orderQueries: [], mealQueries: [], errors: [], unknown: [], writes: [] };
   await context.route('**/*', async (route) => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname;
     if (url.origin !== base) return route.abort();
@@ -46,12 +49,19 @@ async function fixture(t, width) {
     if (path === '/v1/admin/meal-calendar') return route.fulfill({ json: { service_date: date, is_workday: true, previous_workday: '2030-01-02', next_workday: '2030-01-04', ordering_starts_at: '2030-01-01T16:00:00Z', ordering_ends_at: '2030-01-02T12:00:00Z' } });
     if (path === '/v1/admin/meal-operations-summary') return route.fulfill({ json: { today: '2030-01-02', pending_cancellation: 0, refund_attention: 0, invoice_attention: 0, today_pickup: 0 } });
     if (path === '/v1/admin/meal-cancellation-summary') return route.fulfill({ json: { requests: 0, orders: 0, pending: 0, approved: 0, rejected: 0, pending_amount: 0, approved_amount: 0, refund_pending: 0, refunded: 0, refund_failed: 0 } });
-    if (path === '/v1/admin/meal-orders') return route.fulfill({ json: { items: meals.map((order) => ({ order, customer_name: '隔離客人', customer_email: 'buyer@example.com', meal_period: 'lunch' })), total: meals.length, limit: 20, offset: 0 } });
+    if (path === '/v1/admin/meal-orders') {
+      const query = Object.fromEntries(url.searchParams);
+      state.mealQueries.push(query);
+      const rows = [...meals, waiting].filter((order) => (query.hide_unpaid_standard !== 'true' || !unpaidStandard(order)) && (!query.search || order.order_number.includes(query.search)));
+      return route.fulfill({ json: { items: rows.map((order) => ({ order, customer_name: '隔離客人', customer_email: 'buyer@example.com', meal_period: 'lunch' })), total: rows.length, limit: 20, offset: 0 } });
+    }
     if (path === '/v1/admin/order-search') {
       const query = Object.fromEntries(url.searchParams);
       state.orderQueries.push(query);
-      const rows = query.order_category === 'business_meal' ? meals.filter((order) => order.meal_booking_type === 'business')
-        : query.order_category === 'meal' ? meals : query.order_category === 'daily' ? [retail] : [...meals, retail];
+      const allMeals = [...meals, waiting];
+      const rows = (query.order_category === 'business_meal' ? allMeals.filter((order) => order.meal_booking_type === 'business')
+        : query.order_category === 'meal' ? allMeals : query.order_category === 'daily' ? [retail] : [...allMeals, retail])
+        .filter((order) => query.hide_unpaid_standard_meals !== 'true' || !unpaidStandard(order));
       return route.fulfill({ json: { items: rows, total: rows.length, limit: 12, offset: 0 } });
     }
     state.unknown.push(`${req.method()} ${path}`);
@@ -79,7 +89,7 @@ async function tones(page, cards) {
 }
 
 for (const width of [1440, 390]) {
-  test(`${width}px 訂單分類改按鈕含會餐，會餐在訂單營運和便當管理用同一套顏色、一般訂單維持原樣`, async (t) => {
+  test(`${width}px 訂單分類改按鈕含會餐，會餐在訂單營運和便當管理用同一套顏色、一般訂單維持原樣，沒付款的一般便當預設隱藏`, async (t) => {
     const { page, state } = await fixture(t, width);
     await page.goto(`${base}/admin?section=orders`);
     const categories = page.getByRole('group', { name: '訂單分類', exact: true });
@@ -88,6 +98,9 @@ for (const width of [1440, 390]) {
     assert.equal(await page.getByRole('combobox', { name: '訂單分類', exact: true }).count(), 0);
     await page.locator('.operation-title strong').getByText('TONE-RETAIL', { exact: true }).waitFor();
     await page.getByRole('list', { name: '訂單顏色說明', exact: true }).waitFor();
+    assert.equal(state.orderQueries.at(-1).hide_unpaid_standard_meals, 'true');
+    await page.getByText(hiddenNote, { exact: true }).waitFor();
+    assert.equal(await page.locator('.operation-title strong').getByText('TONE-WAITING', { exact: true }).count(), 0);
     assert.deepEqual(await page.getByRole('list', { name: '訂單顏色說明', exact: true }).getByRole('listitem').allTextContents(), ['會餐（未付款）', '會餐已付款']);
     const operations = await tones(page, '.operations-list > article');
     for (const [number, [tone, label]] of Object.entries(expected)) {
@@ -108,7 +121,20 @@ for (const width of [1440, 390]) {
     await page.getByRole('button', { name: '搜尋', exact: true }).click();
     await until(() => state.orderQueries.at(-1)?.q === 'TONE');
     assert.equal(state.orderQueries.at(-1).order_category, 'business_meal');
-    assert.equal(state.orderQueries.at(-1).q, 'TONE');
+    assert.equal(state.orderQueries.at(-1).hide_unpaid_standard_meals, undefined, '搜尋時不隱藏');
+    await categories.getByRole('button', { name: '便當訂單', exact: true }).click();
+    const waitingCard = page.locator('.operations-list > article').filter({ hasText: 'TONE-WAITING' });
+    await waitingCard.waitFor();
+    assert.equal(await waitingCard.evaluate((article) => article.className), '');
+    assert.equal(await page.getByText(hiddenNote, { exact: true }).count(), 0);
+    await page.getByRole('button', { name: '清除查詢', exact: true }).click();
+    await waitingCard.waitFor({ state: 'detached' });
+    assert.equal(state.orderQueries.at(-1).hide_unpaid_standard_meals, 'true');
+    await page.getByRole('combobox', { name: '付款狀態', exact: true }).selectOption('pending');
+    await waitingCard.waitFor();
+    assert.equal(state.orderQueries.at(-1).payment_status, 'pending');
+    assert.equal(state.orderQueries.at(-1).hide_unpaid_standard_meals, undefined, '選待付款時不隱藏');
+    await page.getByRole('combobox', { name: '付款狀態', exact: true }).selectOption('');
     await categories.getByRole('button', { name: '日常選品', exact: true }).click();
     await page.locator('.operation-title strong').getByText('TONE-RETAIL', { exact: true }).waitFor();
     assert.equal(state.orderQueries.at(-1).order_category, 'daily');
@@ -117,6 +143,9 @@ for (const width of [1440, 390]) {
     await page.goto(`${base}/admin/meals`);
     await page.locator('.meal-operation-order h3').getByText('TONE-PERSONAL', { exact: true }).waitFor();
     await page.getByRole('list', { name: '訂單顏色說明', exact: true }).waitFor();
+    assert.equal(state.mealQueries.at(-1).hide_unpaid_standard, 'true');
+    await page.getByText(hiddenNote, { exact: true }).waitFor();
+    assert.equal(await page.locator('.meal-operation-order h3').getByText('TONE-WAITING', { exact: true }).count(), 0);
     const mealsPage = await tones(page, '.meal-operation-order');
     for (const [number, [tone, label]] of Object.entries(expected)) {
       assert.equal(mealsPage[number].tone, tone && `order-tone-${tone}`, number);
@@ -124,6 +153,11 @@ for (const width of [1440, 390]) {
       assert.equal(mealsPage[number].border, operations[number].border, `${number} 兩邊顏色相同`);
       assert.equal(mealsPage[number].tagBackground, operations[number].tagBackground, `${number} 標籤顏色相同`);
     }
+    await page.getByLabel('訂單編號、姓名或 Email', { exact: true }).fill('TONE-WAITING');
+    await page.getByRole('button', { name: '查詢訂單', exact: true }).click();
+    await page.locator('.meal-operation-order h3').getByText('TONE-WAITING', { exact: true }).waitFor();
+    assert.equal(state.mealQueries.at(-1).hide_unpaid_standard, undefined, '搜尋時不隱藏');
+    assert.equal(state.mealQueries.at(-1).search, 'TONE-WAITING');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
     assert.deepEqual(state.errors, []);
     assert.deepEqual(state.unknown, []);

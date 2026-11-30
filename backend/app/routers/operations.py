@@ -5,12 +5,12 @@ from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import case, func, not_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from ..admin_work_queues import InvoiceFollowupReason, admin_today_counts, invoice_followup_conditions, pending_order_cancellation, unpaid_business_order
+from ..admin_work_queues import InvoiceFollowupReason, admin_today_counts, invoice_followup_conditions, pending_order_cancellation, unpaid_business_order, unpaid_standard_meal_order
 from ..auth import require_admin
 from ..business_meals import TAIPEI, business_invoice_window_closed
 from ..config import Settings, get_settings
@@ -252,6 +252,7 @@ async def search_admin_orders(
     cancellation_pending: bool = False,
     business_unpaid: bool = False,
     invoice_followup: bool = False,
+    hide_unpaid_standard_meals: bool = False,
     order_category: OrderSearchCategory = "all",
     payment_status: Optional[PaymentStatus] = None,
     refunds_only: bool = False,
@@ -287,6 +288,8 @@ async def search_admin_orders(
             query = query.where(date_column < datetime.combine(ends_on + timedelta(days=1), time.min, TAIPEI).astimezone(timezone.utc))
     if business_unpaid:
         query = query.where(unpaid_business_order())
+    if hide_unpaid_standard_meals:
+        query = query.where(not_(unpaid_standard_meal_order()))
     followup = invoice_followup_conditions(session, datetime.now(timezone.utc)) if invoice_followup else None
     if followup is not None:
         query = query.where(or_(*followup.values()))

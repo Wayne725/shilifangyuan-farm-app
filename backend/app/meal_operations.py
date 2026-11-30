@@ -1,10 +1,10 @@
 from datetime import date, datetime, time, timedelta, timezone
 
-from sqlalchemy import and_, case, exists, func, or_, select
+from sqlalchemy import and_, case, exists, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from .admin_work_queues import today_uncollected_business_cash_order, unpaid_business_order, uncollected_business_cash_order
+from .admin_work_queues import today_uncollected_business_cash_order, unpaid_business_order, unpaid_standard_meal_order, uncollected_business_cash_order
 from .meal_schedules import TAIPEI
 from .models import (
     FulfillmentState, Invoice, InvoiceStatus, MealCancellationRequest, MealEvent,
@@ -72,6 +72,8 @@ async def search_meal_orders(session: AsyncSession, filters: MealOrderSearchFilt
     query = _orders_query()
     if filters.business_unpaid:
         query = query.where(unpaid_business_order())
+    if filters.hide_unpaid_standard:
+        query = query.where(not_(unpaid_standard_meal_order()))
     if filters.cash_uncollected:
         query = query.where(uncollected_business_cash_order())
     if filters.search.strip():

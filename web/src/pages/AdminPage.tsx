@@ -20,7 +20,7 @@ import { AdminOrderPrint } from "../components/AdminOrderPrint";
 import { AdminStatusQuery } from "../components/AdminStatusQuery";
 import { OrderStatusBadge } from "../components/OrderStatusBadge";
 import { InvoiceTaxSummary } from "../components/InvoiceTaxSummary";
-import { OrderToneLegend, OrderToneTag, orderToneClass } from "../components/OrderTone";
+import { OrderToneLegend, OrderToneTag, hiddenUnpaidMealsNote, orderToneClass } from "../components/OrderTone";
 import "./AdminOrderOperations.css";
 import { useAuth } from "../context/AuthContext";
 import { formatDate, formatMoney } from "../lib/api";
@@ -151,6 +151,8 @@ function AdminOrdersPanel({ adminId, q, queue, initialOrderId, orderAccess }: {
   }
   if (businessUnpaid) params.set("business_unpaid", "true");
   if (invoiceFollowup) params.set("invoice_followup", "true");
+  const hideUnpaidStandardMeals = !orderSearch && !orderId && orderPayment !== "pending" && !cancellationPending && !invoiceFollowup && !businessUnpaid;
+  if (hideUnpaidStandardMeals) params.set("hide_unpaid_standard_meals", "true");
   const orderQuery = useQuery({
     queryKey: ["admin-orders", adminId, params.toString()],
     queryFn: async ({ signal }) => {
@@ -238,6 +240,7 @@ function AdminOrdersPanel({ adminId, q, queue, initialOrderId, orderAccess }: {
       <button className="button button-quiet" type="submit">搜尋</button>
       <button className="button button-quiet" type="button" onClick={() => { setOrderSearchInput(""); setOrderSearch(""); setOrderId(undefined); setOrderPayment(""); setPeriodInput(emptyOrderPeriod); setPeriod(emptyOrderPeriod); setCancellationPending(false); setBusinessUnpaid(false); setInvoiceFollowup(false); setOrderOffset(0); }}>清除查詢</button>
     </form>
+    {hideUnpaidStandardMeals && (orderCategory === "all" || orderCategory === "meal") && <p className="admin-hidden-unpaid-note">{hiddenUnpaidMealsNote}</p>}
     {!orderQuery.isError && Boolean(orderQuery.data?.items.length) && <OrderToneLegend />}
     <div className="operations-list">
       {!orderQuery.isError && orderQuery.data?.items.map((order) => (
