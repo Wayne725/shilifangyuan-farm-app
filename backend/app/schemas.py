@@ -1707,7 +1707,7 @@ class MealScheduleInput(BaseModel):
     title: str = Field(min_length=1, max_length=140)
     location: str = Field(min_length=1, max_length=240)
     meal_period: Literal["lunch", "dinner"]
-    pickup_start_time: time = time(11)
+    pickup_start_time: time = time(11, 30)
     pickup_end_time: time = time(13)
     cutoff_time: time = time(20)
     cutoff_days_before: int = Field(default=1, ge=0, le=29)

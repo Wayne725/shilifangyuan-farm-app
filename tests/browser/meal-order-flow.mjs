@@ -483,14 +483,14 @@ test('便當按已公告供餐日選擇，舊規則僅明日場次提供九個�
   scheduledEvent({ id: 'scheduled-day-after', service_date: '2026-09-18',
     ordering_ends_at: '2026-09-17T12:00:00Z', pickup_starts_at: '2026-09-18T03:00:00Z', pickup_ends_at: '2026-09-18T05:30:00Z' }));
   await page.goto(`${base}/shop`);
-  await page.getByRole('link', { name: '隔離取餐區 11:00 取餐', exact: true }).waitFor();
+  await page.getByRole('link', { name: '隔離取餐區 11:30 取餐', exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: '9/17 週四，可預訂', exact: true }).getAttribute('aria-pressed'), 'true');
   assert.equal(await page.getByRole('group', { name: '餐別', exact: true }).count(), 0);
   const dateChoices = page.getByRole('group', { name: '取餐日期', exact: true });
   assert.equal(await dateChoices.getByRole('button', { name: /9\/16/ }).count(), 0);
   assert.equal(await dateChoices.getByRole('button', { name: '9/18 週五，尚未開放', exact: true }).count(), 1);
   const slots = page.locator('.meal-time-selection .meal-pickup-options a');
-  assert.deepEqual(await slots.allTextContents(), ['11:00', '11:30', '12:00', '12:30', '13:00', '16:30', '17:00', '17:30', '18:00']);
+  assert.deepEqual(await slots.allTextContents(), ['11:30', '12:00', '12:30', '13:00', '16:30', '17:00', '17:30', '18:00']);
   const hrefs = await slots.evaluateAll((links) => links.map((link) => link.getAttribute('href')));
   assert.ok(hrefs.every((href) => /\/meals\/scheduled-(lunch|dinner)\?/.test(href) && new URL(href, base).searchParams.get('pickup_at').startsWith('2026-09-17T')));
   assert.ok(state.reads.length > 0 && state.reads.every(path => path === '/v1/meal-events/calendar'));
@@ -568,7 +568,7 @@ function legacyMealSubmissionKey(paymentMethod, invoiceHandling, invoicePreferen
 }) {
   const oldFingerprint = JSON.stringify({
     userId: 'schedule-user', eventId: 'scheduled-lunch', couponCode: '', expectedTotal: 120,
-    pickupAt: '2026-09-17T03:00:00.000Z', pickupLocationId: '', needsUtensils: false,
+    pickupAt: '2026-09-17T03:30:00.000Z', pickupLocationId: '', needsUtensils: false,
     items: [{ offering_id: 'scheduled-offering', quantity: 1, option_ids: [] }],
     contactEmail: 'schedule@example.test', invoicePreference, paymentMethod, kitchenNote: '', invoiceHandling,
   });
@@ -587,7 +587,7 @@ for (const { name, results, submit, recover } of [
     state.conflictOnCreate = submit && recover;
     const requestId = '680456c6-b8af-4b63-83b0-1a3b5f86da43';
     const key = legacyMealSubmissionKey('online', 'pickup_day');
-    await page.goto(`${base}/meals/scheduled-lunch?pickup_at=2026-09-17T11%3A00`);
+    await page.goto(`${base}/meals/scheduled-lunch?pickup_at=2026-09-17T11%3A30`);
     await page.evaluate(([key, id]) => sessionStorage.setItem(key, id), [key, requestId]);
     await page.getByRole('button', { name: '增加隔離每日便當', exact: true }).click();
     await page.getByRole('button', { name: '預訂並前往線上付款', exact: true }).click();
@@ -619,7 +619,7 @@ for (const { handling, company } of [
       buyerType: 'company', buyerTaxId: '12345675', buyerName: '隔離測試公司',
       buyerEmail: 'schedule@example.test', carrierType: 'cloud',
     } : undefined);
-    await page.goto(`${base}/meals/scheduled-lunch?pickup_at=2026-09-17T11%3A00`);
+    await page.goto(`${base}/meals/scheduled-lunch?pickup_at=2026-09-17T11%3A30`);
     await page.evaluate(([key, id]) => sessionStorage.setItem(key, id), [key, requestId]);
     await page.getByRole('button', { name: '增加隔離每日便當', exact: true }).click();
     assert.equal(await page.getByRole('radio', { name: '合作社現場付款', exact: true }).count(), 0);
@@ -654,7 +654,7 @@ test('首次線上便當照常送出，回應失敗後重用新版識別並清�
   const { page, state } = await scheduleFixture(t);
   state.events[0].allow_cash_payment = true;
   state.rejectOrderOnce = true;
-  await page.goto(`${base}/meals/scheduled-lunch?pickup_at=2026-09-17T11%3A00`);
+  await page.goto(`${base}/meals/scheduled-lunch?pickup_at=2026-09-17T11%3A30`);
   await page.getByRole('button', { name: '增加隔離每日便當', exact: true }).click();
   const submit = page.getByRole('button', { name: '預訂並前往線上付款', exact: true });
   await submit.click({ trial: true });
@@ -768,7 +768,7 @@ test('390px 進行中的場次可加入多道餐點，已有訂單的餐點與�
   } }]);
   assert.deepEqual(state.events[0].offerings[0], original);
   assert.deepEqual(state.unknownApi, []);
-  await page.goto(`${base}/meals/scheduled-lunch?pickup_at=2026-09-17T11%3A00`);
+  await page.goto(`${base}/meals/scheduled-lunch?pickup_at=2026-09-17T11%3A30`);
   await page.getByRole('button', { name: '增加隔離每日便當', exact: true }).waitFor();
   await page.getByRole('button', { name: '增加隔離雞腿餐', exact: true }).waitFor();
   await page.getByRole('button', { name: '增加隔離蔬食餐', exact: true }).waitFor();
@@ -886,14 +886,14 @@ test('便當跨台灣午夜自動改顯示新明天，瀏覽器時區不同也�
     ordering_starts_at: '2026-09-17T00:00:00Z', ordering_ends_at: '2026-09-17T12:00:00Z',
     pickup_starts_at: '2026-09-18T03:00:00Z', pickup_ends_at: '2026-09-18T05:30:00Z' }));
   await page.goto(`${base}/shop`);
-  await page.getByRole('link', { name: '隔離取餐區 11:00 取餐', exact: true }).waitFor();
+  await page.getByRole('link', { name: '隔離取餐區 11:30 取餐', exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: '9/17 週四，可預訂', exact: true }).getAttribute('aria-pressed'), 'true');
   await page.clock.fastForward(24 * 60 * 60 * 1000);
   await page.getByRole('button', { name: '9/18 週五，可預訂', exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: /9\/17/ }).count(), 0);
   const slots = page.locator('.meal-pickup-options a');
-  await page.getByRole('link', { name: '隔離取餐區 11:00 取餐', exact: true }).waitFor();
-  assert.deepEqual(await slots.allTextContents(), ['11:00', '11:30', '12:00', '12:30', '13:00']);
+  await page.getByRole('link', { name: '隔離取餐區 11:30 取餐', exact: true }).waitFor();
+  assert.deepEqual(await slots.allTextContents(), ['11:30', '12:00', '12:30', '13:00']);
   assert.ok((await slots.evaluateAll((links) => links.map((link) => link.getAttribute('href'))))
     .every((href) => href.includes('/meals/scheduled-next-day?') && new URL(href, base).searchParams.get('pickup_at').startsWith('2026-09-18T')));
   assert.deepEqual(state.orders, []);
@@ -1031,7 +1031,7 @@ test('循環排程保留自訂取餐時段並擋下相同開始結束時間', { 
 test('手機尺寸沒有電話的便當帳號須先填電話', { timeout: 20000 }, async t => {
   const { page, state } = await scheduleFixture(t);
   state.phone = null;
-  await page.goto(`${base}/meals/scheduled-lunch?pickup_at=2026-09-17T11%3A00`);
+  await page.goto(`${base}/meals/scheduled-lunch?pickup_at=2026-09-17T11%3A30`);
   await page.getByRole('button', { name: '增加隔離每日便當', exact: true }).click();
   const phone = page.getByRole('textbox', { name: '聯絡電話', exact: true });
   assert.equal(await phone.getAttribute('required'), '');
@@ -1218,7 +1218,7 @@ test('手機尺寸便當建立付款失敗，原訂單保留原因並可重新�
   const { page, state } = await scheduleFixture(t);
   state.savedOrder = mealOrder({ pickup_start: state.events[0].pickup_starts_at, pickup_end: state.events[0].pickup_ends_at });
   state.paymentError = '隔離金流維護中';
-  await page.goto(`${base}/meals/scheduled-lunch?pickup_at=2026-09-17T11%3A00`);
+  await page.goto(`${base}/meals/scheduled-lunch?pickup_at=2026-09-17T11%3A30`);
   await page.getByRole('button', { name: '增加隔離每日便當', exact: true }).click();
   await page.getByRole('button', { name: '預訂並前往線上付款', exact: true }).click();
   await page.waitForURL(`**/meal-orders?order_id=${orderId}`);

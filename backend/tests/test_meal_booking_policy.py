@@ -45,7 +45,7 @@ async def booking_context(database_session, monkeypatch):
         yield client, session, buyer, admin, event, body
 
 
-@pytest.mark.parametrize("period,start,end", [("lunch", "11:00", "13:00"), ("dinner", "16:30", "18:00")])
+@pytest.mark.parametrize("period,start,end", [("lunch", "11:30", "13:00"), ("dinner", "16:30", "18:00")])
 def test_new_schedule_defaults_match_confirmed_periods(period, start, end):
     schedule = MealScheduleInput(title=period, location="合作社", meal_period=period, offerings=[{"meal_id": "meal", "price": 100, "capacity": 10}])
     assert schedule.pickup_start_time.isoformat(timespec="minutes") == start
@@ -56,7 +56,7 @@ def test_new_schedule_defaults_match_confirmed_periods(period, start, end):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("period,clocks", [
-    ("lunch", ["11:00", "11:30", "12:00", "12:30", "13:00"]),
+    ("lunch", ["11:30", "12:00", "12:30", "13:00"]),
     ("dinner", ["16:30", "17:00", "17:30", "18:00"]),
 ])
 async def test_tomorrow_quotes_and_orders_accept_every_half_hour_including_last_slot(booking_context, period, clocks):
@@ -101,7 +101,7 @@ async def test_shortened_service_window_overrides_a_later_explicit_last_slot(boo
     event.pickup_ends_at = datetime(2030, 1, 2, 12, tzinfo=TAIPEI)
     await session.commit()
     detail = (await client.get(f"/v1/meal-events/{event.id}")).json()
-    assert [datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(TAIPEI).strftime("%H:%M") for value in detail["pickup_slots"]] == ["11:00", "11:30"]
+    assert [datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(TAIPEI).strftime("%H:%M") for value in detail["pickup_slots"]] == ["11:30"]
     for clock in ("12:00", "12:30", "13:00"):
         body["pickup_at"] = f"2030-01-02T{clock}:00+08:00"
         for action in ("quote", "orders"):
@@ -112,7 +112,7 @@ async def test_shortened_service_window_overrides_a_later_explicit_last_slot(boo
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("period,start,close,expected", [
-    ("lunch", "11:00", "13:00", ["11:00", "11:30", "12:00", "12:30"]),
+    ("lunch", "11:00", "13:00", ["11:30", "12:00", "12:30"]),
     ("dinner", "16:30", "18:00", ["16:30", "17:00", "17:30"]),
 ])
 async def test_legacy_service_end_cannot_be_offered_or_booked_as_a_pickup_slot(booking_context, period, start, close, expected):
@@ -236,7 +236,7 @@ async def test_new_generated_event_workday_window_and_last_slot_has_half_hour_to
     )
     assert event.pickup_slot_ends_at.replace(tzinfo=timezone.utc).astimezone(TAIPEI).hour == 13
     assert event.pickup_ends_at.replace(tzinfo=timezone.utc).astimezone(TAIPEI).strftime("%H:%M") == "13:30"
-    assert len(meal_pickup_slots(event)) == 5
+    assert len(meal_pickup_slots(event)) == 4
     assert await generate_scheduled_meal_events(session, NOW, template_id=template.id) == []
     assert old_event.pickup_slot_ends_at is None
     body["items"][0]["offering_id"] = event.offerings[0].id

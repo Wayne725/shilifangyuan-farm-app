@@ -940,7 +940,7 @@ async def quote_meal_order(
     elif pickup_at is None and pickup_slots:
         pickup_at = pickup_slots[0]
     if pickup_at not in pickup_slots:
-        raise HTTPException(status_code=422, detail="請選擇本場次午餐 11:00–13:00 或晚餐 16:30–18:00 的半小時取餐時段")
+        raise HTTPException(status_code=422, detail="請選擇本場次午餐 11:30–13:00 或晚餐 16:30–18:00 的半小時取餐時段")
     if same_day and not business and now >= meal_order_deadline(event, pickup_at):
         raise HTTPException(409, "此取餐時段已截止，請重新選擇")
     pickup_at = pickup_at.astimezone(timezone.utc)

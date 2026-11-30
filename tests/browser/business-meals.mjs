@@ -88,7 +88,7 @@ async function fixture(t, { time = '2030-01-01T10:00:00+08:00', storedOrder = or
 
 test('390px會餐切換保留一般偏好，統編必填且錯誤延後顯示', async t => {
   const { page, state } = await fixture(t);
-  await page.goto(`${base}/meals/${event.id}?pickup_at=2030-01-02T11%3A00`);
+  await page.goto(`${base}/meals/${event.id}?pickup_at=2030-01-02T11%3A30`);
   await page.getByRole('radio', { name: '會餐（統編報帳）', exact: true }).check();
   assert.equal(await page.getByRole('combobox', { name: '開票時機', exact: true }).count(), 0);
   assert.equal(await page.getByRole('radio', { name: '個人電子發票', exact: true }).count(), 0);
@@ -114,7 +114,7 @@ test('390px會餐切換保留一般偏好，統編必填且錯誤延後顯示', 
 test('390px會餐結帳只對未連結LINE的買家顯示LINE提醒勾選', async t => {
   for (const lineLinked of [false, true]) {
     const { page, state } = await fixture(t, { lineLinked });
-    await page.goto(`${base}/meals/${event.id}?pickup_at=2030-01-02T11%3A00`);
+    await page.goto(`${base}/meals/${event.id}?pickup_at=2030-01-02T11%3A30`);
     await page.getByRole('radio', { name: '會餐（統編報帳）', exact: true }).check();
     await page.getByRole('radio', { name: '線上付款（電子發票）', exact: true }).waitFor();
     const optIn = page.getByRole('region', { name: 'LINE付款與取餐提醒', exact: true });
@@ -139,7 +139,7 @@ test('390px會餐結帳只對未連結LINE的買家顯示LINE提醒勾選', asyn
 test('僅開放會餐的場次自動使用統編報帳，普通買家可送出會餐預訂', async t => {
   const { page, state } = await fixture(t, { mealEvent: { ...event, business_only: true } });
   await page.goto(`${base}/shop`);
-  await page.getByRole('link', { name: '隔離取餐點 11:00 · 會餐 取餐', exact: true }).click();
+  await page.getByRole('link', { name: '隔離取餐點 11:30 · 會餐 取餐', exact: true }).click();
   await page.getByText('會餐（統編報帳）', { exact: true }).waitFor();
   assert.equal(await page.getByRole('radio', { name: '一般餐點', exact: true }).count(), 0);
   assert.equal(await page.getByRole('radio', { name: '合作社現場付款', exact: true }).count(), 0);
@@ -173,7 +173,7 @@ test('會餐才顯示專用取餐點，自填地點有填寫位置才可送出',
     { ...location, id: 'meeting', code: 'meeting', name: '會餐取餐點' },
     { ...location, id: 'custom', code: 'custom', name: '校內其他地點', requires_pickup_note: true },
   ] });
-  await page.goto(`${base}/meals/${event.id}?pickup_at=2030-01-02T11%3A00`);
+  await page.goto(`${base}/meals/${event.id}?pickup_at=2030-01-02T11%3A30`);
   const pickup = page.getByRole('combobox', { name: '取餐點', exact: true });
   const generalOption = pickup.locator('option[value="general"]');
   const customOption = pickup.locator('option[value="custom"]');
@@ -233,7 +233,7 @@ test('會餐才顯示專用取餐點，自填地點有填寫位置才可送出',
 
 test('重整保留會餐訂餐方式，清空草稿後回復一般餐點', async t => {
   const { page, state } = await fixture(t);
-  await page.goto(`${base}/meals/${event.id}?pickup_at=2030-01-02T11%3A00`);
+  await page.goto(`${base}/meals/${event.id}?pickup_at=2030-01-02T11%3A30`);
   await page.getByRole('radio', { name: '會餐（統編報帳）', exact: true }).check();
   await page.getByRole('button', { name: '增加合成便當', exact: true }).click();
   await page.reload();
@@ -248,7 +248,7 @@ test('重整保留會餐訂餐方式，清空草稿後回復一般餐點', async
 test('390px會餐可選取餐時付現，重整後保留且不開啟線上付款', async t => {
   const storedOrder = order({ payment_method: 'cash_on_pickup', invoice_handling: 'external', invoice_status: 'external', available_actions: [] });
   const { page, state } = await fixture(t, { storedOrder, mealEvent: { ...event, allow_cash_payment: false }, pickupResponseDelay: 500 });
-  await page.goto(`${base}/meals/${event.id}?pickup_at=2030-01-02T11%3A00`);
+  await page.goto(`${base}/meals/${event.id}?pickup_at=2030-01-02T11%3A30`);
   const cash = page.getByRole('radio', { name: '現金付款（取餐時付現・紙本發票）', exact: true });
   assert.equal(await cash.count(), 0);
   const businessLocations = page.waitForResponse(response => {
@@ -290,8 +290,8 @@ test('390px會餐可選取餐時付現，重整後保留且不開啟線上付款
 test('390px 從日期摘要進入會餐，建單送公司統編與兩份後立即前往線上付款', async t => {
   const { page, state } = await fixture(t);
   await page.goto(`${base}/shop`);
-  await page.getByRole('link', { name: '隔離取餐點 11:00 取餐', exact: true }).click();
-  await page.waitForURL(url => url.pathname === `/meals/${event.id}` && url.searchParams.get('pickup_at') === '2030-01-02T11:00');
+  await page.getByRole('link', { name: '隔離取餐點 11:30 取餐', exact: true }).click();
+  await page.waitForURL(url => url.pathname === `/meals/${event.id}` && url.searchParams.get('pickup_at') === '2030-01-02T11:30');
   await page.getByRole('radio', { name: '會餐（統編報帳）', exact: true }).check();
   await page.getByRole('button', { name: '增加合成便當', exact: true }).click({ clickCount: 2 });
   await page.getByRole('combobox', { name: '合成便當 主食', exact: true }).selectOption('rice-0');
@@ -312,7 +312,7 @@ test('390px 從日期摘要進入會餐，建單送公司統編與兩份後立�
   assert.equal(state.posts[0].body.invoice_buyer_type, 'company');
   assert.equal(state.posts[0].body.invoice_buyer_tax_id, '15989995');
   assert.equal(state.posts[0].body.items[0].quantity, 2);
-  assert.equal(state.posts[0].body.pickup_at, '2030-01-02T03:00:00.000Z');
+  assert.equal(state.posts[0].body.pickup_at, '2030-01-02T03:30:00.000Z');
   const calendarRead = state.reads.indexOf('GET /v1/meal-events/calendar');
   assert.ok(calendarRead >= 0 && state.reads.indexOf(`GET /v1/meal-events/${event.id}`) > calendarRead);
   assert.equal(state.reads.includes('GET /v1/meal-events'), false);
@@ -413,7 +413,7 @@ test('廚房清單與數量彙總可辨識會餐及未付款', async t => {
 
 test('手機尺寸的會餐可為同款兩份選不同主食並各自送單', async t => {
   const { page, state } = await fixture(t);
-  await page.goto(`${base}/meals/${event.id}?pickup_at=2030-01-02T11%3A00`);
+  await page.goto(`${base}/meals/${event.id}?pickup_at=2030-01-02T11%3A30`);
   await page.getByRole('radio', { name: '會餐（統編報帳）' }).check();
   const increase = page.getByRole('button', { name: '增加合成便當', exact: true });
   await increase.click();

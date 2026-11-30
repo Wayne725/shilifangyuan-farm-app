@@ -153,7 +153,7 @@ for (const width of [1440, 390]) {
     const row = page.locator('.meal-operation-order').filter({ hasText: 'QUICK-A' });
     await row.getByRole('button', { name: '開始製作', exact: true }).waitFor();
     assert.equal(await page.getByLabel('取餐日期（起）', { exact: true }).isVisible(), false);
-    await responseAfter(page, (r) => r.url().includes('date_from=2030-01-03'), () => page.getByRole('group', { name: '快速取餐日期', exact: true }).getByRole('button', { name: '明天', exact: true }).click());
+    await responseAfter(page, (r) => r.url().includes('date_from=2030-01-03'), () => page.getByRole('group', { name: '快速取餐日期', exact: true }).getByRole('button', { name: /，明天$/ }).click());
     assert.equal(await page.getByRole('group', { name: '快速製作狀態', exact: true }).count(), 0);
     const status = page.getByRole('combobox', {name: '付款狀態', exact: true});
     assert.deepEqual(await status.locator('option').allTextContents(), ['全部', '已支付', '未支付', '已退款']);
