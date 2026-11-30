@@ -1,0 +1,30 @@
+.admin-date-cards {
+  margin-bottom: 12px;
+}
+
+.admin-date-cards .meal-date-button {
+  flex-basis: 96px;
+  min-height: 104px;
+}
+
+.admin-period-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.admin-period-buttons .button {
+  flex: 1 1 0;
+  min-width: 72px;
+  max-width: 160px;
+  min-height: 48px;
+  padding-inline: 8px;
+  font-size: 1.05rem;
+}
+
+.admin-period-buttons .button[aria-pressed="true"] {
+  color: var(--paper-light);
+  background: var(--moss-dark);
+  border-color: var(--moss-dark);
+}

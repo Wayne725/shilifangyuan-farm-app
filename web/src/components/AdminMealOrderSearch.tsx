@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { apiFetch, formatDateTime, formatMoney } from "../lib/api";
 import { mealPaymentMethodLabel } from "../lib/business-meals";
 import { invoiceStatusLabel } from "../lib/labels";
-import { formatMealDateTime, shiftMealDate, taipeiDate } from "../lib/meal-time";
+import { formatMealDateTime } from "../lib/meal-time";
 import type { MealAdminOrderItem, MealAdminOrderPage, MealOperationsSummary } from "../lib/types";
 import { InvoiceTaxSummary } from "./InvoiceTaxSummary";
 import { OrderStatusBadge } from "./OrderStatusBadge";
@@ -17,6 +17,7 @@ import { DataState, LoadingLines } from "./Shared";
 import "./AdminMealFilters.css";
 import { displayOrderNumber } from "../lib/order-number";
 import { OrderToneLegend, OrderToneTag, hiddenUnpaidMealsNote, orderToneClass } from "./OrderTone";
+import { MealDateCards } from "./AdminDateQuickPicks";
 
 const pageSize = 20;
 const emptyFilters = { search: "", date_from: "", date_to: "", meal_period: "all", pickup_time: "", payment_status: "", fulfillment_status: "", invoice_status: "", review_status: "all", work_queue: "all", cash_uncollected: "" };
@@ -64,7 +65,9 @@ export function AdminMealOrderSearch({ initialSearch = "", initialQueue = "all" 
         <span>{queue.title}</span><strong>{summary.data?.[queue.key] ?? "—"}</strong>
       </button>)}
     </div>
-    <div className="admin-quick-buttons" role="group" aria-label="快速取餐日期">{[{ label: "全部日期", date: "" }, { label: "今天", date: taipeiDate() }, { label: "明天", date: shiftMealDate(taipeiDate(), 1) }].map(({ label, date }) => <button className="button button-quiet" key={label} type="button" aria-pressed={filters.date_from === date && filters.date_to === date && filters.work_queue === "all"} onClick={() => apply({ ...filters, date_from: date, date_to: date, work_queue: "all" })}>{label}</button>)}</div>
+    <MealDateCards label="快速取餐日期" selected={filters.work_queue === "all" ? { start: filters.date_from, end: filters.date_to } : { start: "-", end: "-" }}
+      onAll={() => apply({ ...filters, date_from: "", date_to: "", work_queue: "all" })}
+      onPick={(date) => apply({ ...filters, date_from: date, date_to: date, work_queue: "all" })} />
     {summary.isError && <DataState kind="error" title="待辦數量暫時無法更新" detail={summary.error.message} onAction={() => summary.refetch()} />}
     <form className="meal-order-filters" onSubmit={(event) => { event.preventDefault(); if (!dateError) apply({ ...draft, search: draft.search.trim() }); }}>
       <div className="meal-order-primary-filters">
