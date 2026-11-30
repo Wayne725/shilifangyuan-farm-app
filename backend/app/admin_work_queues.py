@@ -49,7 +49,7 @@ def pending_order_cancellation():
 def unpaid_standard_meal_order():
     """Standard online meal orders that never received payment; the admin lists hide them unless asked.
 
-    Cash-on-pickup orders stay visible: they are confirmed bookings that are paid at the counter."""
+    Cash-on-pickup orders and every business booking stay visible: the cooperative prepares business meals."""
     return and_(
         Order.sales_channel == SalesChannel.MEAL_PREORDER,
         Order.meal_booking_type != "business",
@@ -62,6 +62,7 @@ def unpaid_business_order():
     return and_(
         Order.sales_channel == SalesChannel.MEAL_PREORDER,
         Order.meal_booking_type == "business",
+        Order.invoice_handling != "on_payment",
         Order.cancelled_at.is_(None),
         Order.payment_status.in_({PaymentStatus.PENDING, PaymentStatus.EXPIRED, PaymentStatus.FAILED}),
     )
@@ -103,6 +104,7 @@ def business_invoice_followup_orders(session: AsyncSession, now: datetime):
         .where(
             Order.sales_channel == SalesChannel.MEAL_PREORDER,
             Order.meal_booking_type == "business",
+            Order.invoice_handling == "pickup_day",
             Order.cancelled_at.is_(None),
             Order.payment_status == PaymentStatus.PAID,
             pickup_at.is_not(None),

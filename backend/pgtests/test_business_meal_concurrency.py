@@ -38,7 +38,8 @@ async def business_pg(postgres_sessions):
     async def create(buyer, request_id=None, payment_method="online"):
         async with postgres_sessions() as session:
             async with api_test_context(session, [meals_router], settings=payment_settings()) as client:
-                body = {'meal_booking_type': 'business', 'invoice_buyer_type': 'company',
+                # Concurrency of the pickup-day booking hold, as used by cash and older business orders.
+                body = {'meal_booking_type': 'business', 'invoice_handling': 'pickup_day', 'invoice_buyer_type': 'company',
                     'invoice_buyer_tax_id': '15989995', 'invoice_buyer_name': '合成學校',
                     'invoice_buyer_email': buyer.email, "contact_phone": "0912345678", 'contact_email': buyer.email,
                     'items': [{'offering_id': offering_id, 'quantity': 2}], 'payment_method': payment_method}

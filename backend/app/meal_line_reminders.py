@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from .business_meal_reminders import reminder_is_current
-from .business_meals import is_business_meal
+from .business_meals import is_business_meal, is_pickup_day_business_meal
 from .config import Settings
 from .integrations.line_messaging import LinePushError, messaging_configured, push_text
 from .models import (ExternalIdentity, FulfillmentStatus, LineMessage, MealEventStatus, Order, OrderFulfillment,
@@ -107,6 +107,8 @@ def manual_rejection(order: Order, kind: str) -> Optional[str]:
         return "訂單已取消或已取餐，不需要提醒"
     if kind == PAYMENT and order.payment_status not in {PaymentStatus.PENDING, PaymentStatus.FAILED, PaymentStatus.EXPIRED}:
         return "這筆訂單不是待付款狀態"
+    if kind == PAYMENT and not is_pickup_day_business_meal(order):
+        return "線上付款的會餐要在下單時完成付款，不需要催收"
     return None
 
 

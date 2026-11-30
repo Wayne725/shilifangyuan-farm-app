@@ -94,8 +94,8 @@ async def confirm_cash_payment(
     if business:
         if blocked := business_payment_blocked_reason(order, now):
             raise PaymentApplicationError(blocked)
-        if invoice_policy not in {None, "pickup_day"}:
-            raise PaymentApplicationError("會餐發票由系統於取餐日開立")
+        if invoice_policy not in {None, order.invoice_handling}:
+            raise PaymentApplicationError("會餐開票方式不可在收款時變更" if order.invoice_handling == "external" else "會餐發票由系統於取餐日開立")
         if collection_method != "cash":
             raise PaymentApplicationError("會餐現場付款只收現金")
     elif event is None or event.status in {MealEventStatus.CANCELLED, MealEventStatus.COMPLETED, MealEventStatus.DRAFT} or now >= _aware(event.pickup_ends_at):
@@ -113,9 +113,10 @@ async def confirm_cash_payment(
             raise PaymentApplicationError("訂單保留已過期，不可收款")
     if not active or reserved != expected:
         raise PaymentApplicationError("訂單保留數量不完整，不可收款")
-    if business:
-        order.invoice_handling = "pickup_day"
+    if business and order.invoice_handling == "pickup_day":
         order.invoice_issue_after = business_payment_window(order)[0]
+    elif business:
+        pass  # Current rule: the counter issues the paper invoice for cash business meals.
     elif invoice_policy is not None:
         if invoice_policy not in {"external", "on_payment", "pickup_day"}:
             raise PaymentApplicationError("開票方式不正確")

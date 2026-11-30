@@ -62,7 +62,7 @@ def print_summary_filters(filters: OrderSummaryFilters, *, format_version: int =
 def _kitchen_condition(include_unpaid_business: bool):
     allowed = and_(Order.payment_status == PaymentStatus.PAID, Order.paid_at.is_not(None))
     if include_unpaid_business:
-        allowed = or_(allowed, and_(Order.meal_booking_type == "business",
+        allowed = or_(allowed, and_(Order.meal_booking_type == "business", Order.invoice_handling != "on_payment",
             Order.payment_method.in_({PaymentMethod.ONLINE, PaymentMethod.CASH_ON_PICKUP}),
             Order.payment_status == PaymentStatus.PENDING,
             OrderFulfillment.status.in_([FulfillmentState.PENDING_CONFIRMATION, FulfillmentState.PREPARING, FulfillmentState.READY_FOR_PICKUP])))

@@ -1,7 +1,9 @@
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from .models import InvoiceStatus, MealEventStatus, PaymentStatus, SalesChannel
+from sqlalchemy import and_
+
+from .models import InvoiceStatus, MealEventStatus, Order, PaymentStatus, SalesChannel
 
 TAIPEI = ZoneInfo('Asia/Taipei')
 
@@ -10,12 +12,28 @@ def is_business_meal(order) -> bool:
     return order.sales_channel == SalesChannel.MEAL_PREORDER and getattr(order, 'meal_booking_type', 'standard') == 'business'
 
 
+def is_pickup_day_business_meal(order) -> bool:
+    """Business bookings paid on the pickup day: cash bookings and orders made under the old pickup-day invoice rule.
+
+    Online business orders placed since the 2026-12 rule change are paid at checkout like standard meals."""
+    return is_business_meal(order) and getattr(order, 'invoice_handling', None) != 'on_payment'
+
+
+def is_pickup_day_invoice_business_meal(order) -> bool:
+    """Only the old rule had the system issue the company invoice on the pickup day."""
+    return is_business_meal(order) and getattr(order, 'invoice_handling', None) == 'pickup_day'
+
+
+def pickup_day_business_condition():
+    return and_(Order.meal_booking_type == 'business', Order.invoice_handling != 'on_payment')
+
+
 def _aware(value: datetime) -> datetime:
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
 
 
 def business_payment_window(order) -> tuple[datetime, datetime] | None:
-    if not is_business_meal(order):
+    if not is_pickup_day_business_meal(order):
         return None
     fulfillment = order.__dict__.get('fulfillment')
     event = order.__dict__.get('meal_event')
@@ -55,7 +73,7 @@ def business_payment_fields(order, now: datetime | None = None) -> dict:
 
 
 def business_invoice_window_closed(order, now: datetime | None = None) -> bool:
-    if not is_business_meal(order):
+    if not is_pickup_day_invoice_business_meal(order):
         return False
     window = business_payment_window(order)
     if window is not None:
@@ -69,7 +87,7 @@ def business_invoice_window_closed(order, now: datetime | None = None) -> bool:
 
 
 def business_invoice_date_error(order, invoice) -> str | None:
-    window = business_payment_window(order)
+    window = business_payment_window(order) if is_pickup_day_invoice_business_meal(order) else None
     if window is None or invoice.status != InvoiceStatus.ISSUED:
         return None
     if order.paid_at is not None and not window[0] <= _aware(order.paid_at) < window[1]:
@@ -82,7 +100,7 @@ def business_invoice_date_error(order, invoice) -> str | None:
 
 
 def business_invoice_followup_required(order, now: datetime | None = None) -> bool:
-    if not is_business_meal(order) or order.cancelled_at is not None or order.payment_status != PaymentStatus.PAID:
+    if not is_pickup_day_invoice_business_meal(order) or order.cancelled_at is not None or order.payment_status != PaymentStatus.PAID:
         return False
     invoice = order.__dict__.get('invoice')
     window = business_payment_window(order)

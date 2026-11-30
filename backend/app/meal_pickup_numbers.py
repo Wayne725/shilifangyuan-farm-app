@@ -41,7 +41,7 @@ async def backfill_pickup_numbers(session: AsyncSession, today, *, apply: bool) 
     from .models import PaymentStatus
 
     pickup = func.coalesce(OrderFulfillment.pickup_at, OrderFulfillment.pickup_starts_at, MealEvent.pickup_starts_at)
-    business = Order.meal_booking_type == "business"
+    business = and_(Order.meal_booking_type == "business", Order.invoice_handling != "on_payment")
     rows = (await session.execute(
         select(Order, pickup).outerjoin(OrderFulfillment, OrderFulfillment.order_id == Order.id)
         .outerjoin(MealEvent, MealEvent.id == Order.meal_event_id)

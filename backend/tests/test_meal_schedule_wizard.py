@@ -51,7 +51,7 @@ def booking_body(event, buyer, *, business=False):
         "contact_phone": "0912345678",
     }
     if business:
-        settings.update(meal_booking_type="business", invoice_buyer_type="company",
+        settings.update(meal_booking_type="business", invoice_handling="pickup_day", invoice_buyer_type="company",
                         invoice_buyer_tax_id="12345675", invoice_buyer_name="測試公司", invoice_buyer_email=buyer.email)
     return settings
 

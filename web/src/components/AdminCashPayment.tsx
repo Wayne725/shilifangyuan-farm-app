@@ -34,7 +34,7 @@ export function AdminCashPayment({ order, onDone }: { order: CashOrder; onDone?:
       return apiFetch<Order>(`/v1/orders/${order.id}/admin/${operation}`, { method: "POST", body: JSON.stringify({
         amount: Number(amount), reason: reason.trim(), collection_method: business ? "cash" : method,
         reference: business ? "" : reference.trim(),
-        ...(receiving ? { invoice_handling: business ? "pickup_day" : invoiceHandling } : {}),
+        ...(receiving ? { invoice_handling: business ? order.invoice_handling || "pickup_day" : invoiceHandling } : {}),
       }) });
     },
     onSuccess: async () => {
@@ -59,7 +59,7 @@ export function AdminCashPayment({ order, onDone }: { order: CashOrder; onDone?:
         <label className="field"><span>處理原因<OptionalMark /></span><input maxLength={500} value={reason} onChange={event => setReason(event.target.value)} /></label>
         {receiving && !business && <><label className="field"><span>現場收款方式</span><select aria-label="現場收款方式" value={method} onChange={event => setMethod(event.target.value)}><option value="cash">現金</option><option value="pos">POS 刷卡</option><option value="qr">現場 QR Code</option></select></label><label className="field"><span>POS 單號／收款參考</span><input maxLength={100} value={reference} onChange={event => setReference(event.target.value)} /></label></>}
       </div>
-      {receiving && (business ? <p>收款後系統會自動開立統編發票。</p>
+      {receiving && (business ? <p>{order.invoice_handling === "external" ? "收款後請由合作社現場開立紙本統編發票，發票日期為用餐當日。" : "收款後系統會自動開立統編發票。"}</p>
         : <label className="field"><span>開票方式</span><select value={invoiceHandling} onChange={event => setInvoiceHandling(event.target.value as typeof invoiceHandling)}><option value="on_payment">收款後由系統開立</option><option value="pickup_day">先記收款，取餐日開立</option><option value="external">由現場 POS 開立</option></select></label>)}
       <label className="cash-confirmation"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />{correction ? "已核對此筆誤標付款，實際尚未收款" : refund ? "已核對款項實際退還給顧客" : "已核對上述款項確實收到"}</label>
       <div className="form-actions"><button className="button button-system" type="submit" disabled={!valid || mutation.isPending}>{mutation.isPending ? "記錄中…" : correction ? "確認更正為未付款" : refund ? "確認已退款" : "確認已付款"}</button><button className="button button-quiet" type="button" disabled={mutation.isPending} onClick={() => setOperation(null)}>取消操作</button></div>

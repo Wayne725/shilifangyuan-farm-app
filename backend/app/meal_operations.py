@@ -45,7 +45,7 @@ def _work_conditions(now: datetime):
             Order.invoice_status != InvoiceStatus.VOIDED,
             or_(
                 Order.invoice_status == InvoiceStatus.FAILED,
-                and_(Order.meal_booking_type == 'business', Order.payment_status == PaymentStatus.PAID,
+                and_(Order.meal_booking_type == 'business', Order.invoice_handling == 'pickup_day', Order.payment_status == PaymentStatus.PAID,
                     Order.cancelled_at.is_(None), _pickup_at() < _date_start(today),
                     Order.invoice_status != InvoiceStatus.ISSUED),
                 exists().where(Invoice.order_id == Order.id, Invoice.error_message.is_not(None), Invoice.error_message != ""),

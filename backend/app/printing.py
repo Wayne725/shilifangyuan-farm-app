@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import Settings
 from .contact_phone import decrypt_contact_phone
-from .business_meals import is_business_meal
+from .business_meals import is_business_meal, is_pickup_day_business_meal
 from .integrations.common import IntegrationError
 from .integrations.feie import FeieError, configured_region
 from .integrations.pii_crypto import pii_cipher_from_settings
@@ -300,7 +300,7 @@ def business_receipt_fields(order: Order) -> dict:
 
 
 def business_preparation_window_open(order: Order, *, now: datetime | None = None) -> bool:
-    if order is None or not is_business_meal(order):
+    if order is None or not is_pickup_day_business_meal(order):
         return False
     fulfillment = order.__dict__.get("fulfillment")
     pickup_end = fulfillment.pickup_ends_at if fulfillment is not None else None

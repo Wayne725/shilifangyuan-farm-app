@@ -304,8 +304,8 @@ def confirm_campaign(
 
 
 def meal_payment_window_open(order: Order, now: datetime) -> bool:
-    from .business_meals import is_business_meal, business_payment_blocked_reason
-    if is_business_meal(order):
+    from .business_meals import is_pickup_day_business_meal, business_payment_blocked_reason
+    if is_pickup_day_business_meal(order):
         return business_payment_blocked_reason(order, now) is None
     event = order.__dict__.get("meal_event")
     fulfillment = order.__dict__.get("fulfillment")
@@ -374,9 +374,9 @@ def order_amendment_blocked_reason(order: Order, now: Optional[datetime] = None)
     if any(request.status == "pending" for request in order.__dict__.get("cancellation_requests", [])):
         return "退單申請審核中，無法修改數量"
     if order.sales_channel == SalesChannel.MEAL_PREORDER:
-        from .business_meals import is_business_meal
+        from .business_meals import is_business_meal, is_pickup_day_business_meal
         business = is_business_meal(order)
-        if not business and not meal_payment_window_open(order, current):
+        if not is_pickup_day_business_meal(order) and not meal_payment_window_open(order, current):
             return "已超過餐點訂購期限，無法修改數量"
         from .meal_booking import validate_meal_booking_day
         try:
