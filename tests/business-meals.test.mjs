@@ -21,11 +21,11 @@ test('會餐付款同時核對台北日界與 API 權限，缺時段不得付款
   assert.equal(helper.businessMealPaymentState({ ...order, meal_booking_type: 'standard' }, Date.parse(order.payment_opens_at)), null);
 });
 
-test('會餐建單保留付款方式且固定取餐日開票，預訂當下只建立訂單', async () => {
+test('會餐建單依付款方式：線上立即建立付款，現金只保留訂單，開票方式交由後端決定', async () => {
   const source = await readFile(new URL('../web/src/lib/commerce.ts', import.meta.url), 'utf8');
   for (const [requestedMethod, storedMethod, storedType, kind] of [
-    [undefined, undefined, 'business', 'reserved'],
-    ['online', 'online', 'business', 'reserved'],
+    [undefined, undefined, 'business', 'redirect'],
+    ['online', 'online', 'business', 'redirect'],
     ['cash_on_pickup', 'cash_on_pickup', 'business', 'reserved'],
     ['cash_on_pickup', 'online', 'business', 'resume'],
     ['online', 'online', undefined, 'resume'],
@@ -33,18 +33,21 @@ test('會餐建單保留付款方式且固定取餐日開票，預訂當下只�
     const calls = [], module = {};
     const apiFetch = async (path, options) => {
       calls.push({ path, body: options?.body && JSON.parse(options.body) });
+      if (path.endsWith('/payment-attempts')) return { id: 'synthetic-attempt', payment_url: 'https://pay.example.test/checkout' };
       return { id: 'synthetic-business-order', meal_booking_type: storedType, payment_method: storedMethod };
     };
     vm.runInNewContext(compile(source), { exports: module, require: () => ({ apiFetch }) });
     const outcome = await module.beginMealCheckout({ eventId: 'event', mealBookingType: 'business', paymentMethod: requestedMethod, invoiceHandling: 'on_payment',
       pickupAt: '2030-01-02T03:00:00Z', items: [{ offering_id: 'meal', quantity: 2, option_ids: [] }], contactEmail: 'buyer@example.test',
       invoicePreference: { buyerType: 'company', buyerTaxId: '15989995', buyerName: '隔離單位', buyerEmail: 'buyer@example.test', carrierType: 'cloud' } });
-    assert.equal(calls.length, 1);
+    assert.equal(calls[0].path, '/v1/meal-events/event/orders');
     assert.equal(calls[0].body.meal_booking_type, 'business');
     assert.equal(calls[0].body.payment_method, requestedMethod ?? 'online');
-    assert.equal(calls[0].body.invoice_handling, 'pickup_day');
-    assert.equal(calls[0].body.invoice_buyer_tax_id, '15989995');
+    assert.equal(Object.hasOwn(calls[0].body, 'invoice_handling'), false, '會餐開票方式由後端依付款方式決定');
+    assert.equal(calls[0].body.invoice_buyer_tax_id, '15989995', '現金會餐的紙本發票也需要統編');
     assert.equal(outcome.kind, kind);
+    assert.equal(calls.length, kind === 'redirect' ? 2 : 1);
+    if (kind === 'redirect') assert.equal(calls[1].path, '/v1/orders/synthetic-business-order/payment-attempts');
   }
 });
 

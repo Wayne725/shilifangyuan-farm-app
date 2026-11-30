@@ -4,9 +4,15 @@ export interface BusinessMealPayment {
   payment_closes_at?: string | null;
   payment_followup_required?: boolean;
   payment_method?: string;
+  invoice_handling?: string | null;
   payment_status: string;
   cancelled_at?: string | null;
   available_actions: string[];
+}
+
+/** Business bookings paid on the pickup day: cash bookings and orders under the old pickup-day invoice rule. */
+export function paysOnPickupDay(order: { meal_booking_type?: string; invoice_handling?: string | null }) {
+  return order.meal_booking_type === "business" && order.invoice_handling !== "on_payment";
 }
 
 export function businessMealPaymentState(order: BusinessMealPayment, now = Date.now()) {

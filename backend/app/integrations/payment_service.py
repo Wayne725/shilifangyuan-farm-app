@@ -787,8 +787,8 @@ async def create_payment_attempt(
         }:
             raise PaymentApplicationError("請先完成物流門市或地址選擇")
 
-    from ..business_meals import is_business_meal, business_payment_blocked_reason, business_payment_window
-    business_order = is_business_meal(order)
+    from ..business_meals import is_pickup_day_business_meal, business_payment_blocked_reason, business_payment_window
+    business_order = is_pickup_day_business_meal(order)
     same_day_meal = (
         not business_order and order.sales_channel == SalesChannel.MEAL_PREORDER
         and order.meal_event is not None and order.meal_event.same_day_preparation_minutes is not None
@@ -2224,8 +2224,8 @@ class SQLAlchemyPaymentCallbackRepository:
         if order is None or order.meal_event is None:
             return False
         payment_time = _provider_payment_time(payload) or current
-        from ..business_meals import is_business_meal, business_payment_window
-        if is_business_meal(order):
+        from ..business_meals import is_pickup_day_business_meal, business_payment_window
+        if is_pickup_day_business_meal(order):
             window = business_payment_window(order)
             if window is None or payment_time < window[0]:
                 return False

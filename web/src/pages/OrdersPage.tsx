@@ -44,6 +44,7 @@ import {
 } from "../lib/labels";
 import type { MealOrder, Order, PaymentAttemptStatus } from "../lib/types";
 import { displayOrderNumber } from "../lib/order-number";
+import { paysOnPickupDay } from "../lib/business-meals";
 
 const shipmentLabels: Record<string, string> = {
   draft: "待選擇物流",
@@ -334,7 +335,7 @@ function OrderWorkspace() {
                     {reopenLogistics.isPending ? "準備物流頁…" : "繼續選擇物流"}
                   </button>
                 )}
-                {!selected.group_contract_changed && !selected.group_payment_uncertain && !groupPaymentClosed && !selectedPaymentIsConfirming && selected.meal_booking_type !== "business" && selected.available_actions.includes("pay") && (
+                {!selected.group_contract_changed && !selected.group_payment_uncertain && !groupPaymentClosed && !selectedPaymentIsConfirming && !paysOnPickupDay(selected) && selected.available_actions.includes("pay") && (
                   <button
                     className="button button-primary"
                     type="button"
@@ -346,7 +347,7 @@ function OrderWorkspace() {
                   </button>
                 )}
               </div>
-              {!selectedPaymentIsConfirming && selected.meal_booking_type === "business" && <BusinessMealPaymentStatus order={selected} onPay={() => openPayment.mutate(selected.id)} paying={openPayment.isPending} />}
+              {!selectedPaymentIsConfirming && paysOnPickupDay(selected) && <BusinessMealPaymentStatus order={selected} onPay={() => openPayment.mutate(selected.id)} paying={openPayment.isPending} />}
 
               {!["expired", "failed"].includes(selected.payment_status) && <OrderCancellationContact />}
             </article>

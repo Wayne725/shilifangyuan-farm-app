@@ -18,6 +18,7 @@ export function BusinessMealPaymentStatus({ order, onPay, paying }: {
     return <section className="credential-pending business-meal-payment" aria-label="會餐付款安排">
       <h3>{state === "overdue" ? "現金付款・已逾期" : "現金付款・待取餐時付款"}</h3>
       <p>{state === "overdue" ? "請聯絡合作社處理此筆未付款會餐。" : `取餐時應付 ${formatMoney(order.amount_total)}`}</p>
+      {state !== "overdue" && order.invoice_handling === "external" && <p>合作社會現場開立紙本統編發票，發票日期為用餐當日。</p>}
     </section>;
   }
   if (!state) return null;

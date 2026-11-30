@@ -364,7 +364,8 @@ export async function beginMealCheckout(input: {
 }): Promise<MealCheckoutOutcome> {
   const business = input.mealBookingType === "business";
   const paymentMethod = input.paymentMethod || "online";
-  const invoiceHandling = business ? "pickup_day" : input.invoiceHandling;
+  // Business invoicing follows the payment method on the server: cash gets a counter paper invoice, online is invoiced on payment.
+  const invoiceHandling = business ? undefined : input.invoiceHandling;
   const legacyInvoiceHandling = paymentMethod === "cash_on_pickup" ? "external" : "on_payment";
   const order = await apiFetch<{ id: string; payment_method?: string; meal_booking_type?: string }>(
     `/v1/meal-events/${input.eventId}/orders`,
@@ -384,14 +385,12 @@ export async function beginMealCheckout(input: {
         ...(input.contactPhone?.trim() ? { contact_phone: input.contactPhone.trim() } : {}),
         payment_method: paymentMethod,
         ...(invoiceHandling && invoiceHandling !== legacyInvoiceHandling ? { invoice_handling: invoiceHandling } : {}),
-        ...(paymentMethod === "online" || (invoiceHandling && invoiceHandling !== "external") ? invoicePreferencePayload(input.invoicePreference) : {}),
+        ...(business || paymentMethod === "online" || (invoiceHandling && invoiceHandling !== "external") ? invoicePreferencePayload(input.invoicePreference) : {}),
       }),
     },
   );
-  if (business) {
-    return order.meal_booking_type === "business" && (order.payment_method ?? "online") === paymentMethod
-      ? { kind: "reserved", orderId: order.id }
-      : { kind: "resume", orderId: order.id, message: "會餐預訂尚未確認，請聯絡合作社核對，勿重複下單。" };
+  if (business && (order.meal_booking_type !== "business" || (order.payment_method ?? "online") !== paymentMethod)) {
+    return { kind: "resume", orderId: order.id, message: "會餐預訂尚未確認，請聯絡合作社核對，勿重複下單。" };
   }
   if (paymentMethod === "cash_on_pickup") {
     if (order.payment_method !== "cash_on_pickup") {

@@ -1933,11 +1933,15 @@ class MealOrderCreate(InvoicePreferenceInput):
                 raise ValueError("會餐必須填寫公司統編與抬頭")
             if self.payment_method not in {PaymentMethod.ONLINE, PaymentMethod.CASH_ON_PICKUP}:
                 raise ValueError("會餐僅支援線上付款或取餐時付現")
-            if self.invoice_handling == "external":
-                raise ValueError("會餐發票由系統於取餐日開立")
             if sum(item.quantity for item in self.items) < 2:
                 raise ValueError("會餐至少需訂 2 份")
-            self.invoice_handling = "pickup_day"
+            # Current rule: cash is paid at pickup with a paper invoice from the counter; online is paid now and
+            # invoiced immediately. "pickup_day" is still accepted from pages loaded before the rule changed.
+            cash = self.payment_method == PaymentMethod.CASH_ON_PICKUP
+            if self.invoice_handling is None:
+                self.invoice_handling = "external" if cash else "on_payment"
+            elif self.invoice_handling != "pickup_day" and self.invoice_handling != ("external" if cash else "on_payment"):
+                raise ValueError("會餐現金付款開紙本發票，線上付款開電子發票")
         if self.invoice_handling == "external" and self.payment_method != PaymentMethod.CASH_ON_PICKUP:
             raise ValueError("外部 POS 開票僅適用現場付款")
         return self

@@ -14,6 +14,7 @@ from .database import SessionLocal
 from .integrations.feie import FeieClient, FeieError, validate_live_config
 from .models import FulfillmentStatus, Order, PaymentStatus, PrintJob
 from .manual_order_printing import current_manual_snapshot, load_manual_print_order, manual_print_kind, manual_print_status_error
+from .business_meals import is_pickup_day_business_meal
 from .printing import (business_preparation_print_allowed, business_preparation_window_open, business_receipt_fields, confirmed_print_payment, format_receipt, job_matches_printer, open_receipt_content, payment_snapshot_from_session,
                        receipt_time, render_receipt_snapshot, seal_receipt_content)
 from .recovery_work import print_is_held, summary_source_ids
@@ -45,7 +46,7 @@ async def process_print_job(settings: Settings, *, factory=SessionLocal, client=
                 PrintJob.kind.in_({"cancellation", "summary", "reference"}),
                 PrintJob.reprint_of_id.is_not(None),
                 and_(PrintJob.kind == "order", PrintJob.snapshot["manual"].as_boolean().is_(True)),
-                and_(Order.meal_booking_type == "business",
+                and_(Order.meal_booking_type == "business", Order.invoice_handling != "on_payment",
                     Order.payment_status.in_({PaymentStatus.PENDING, PaymentStatus.EXPIRED})),
                 Order.cancelled_at.is_not(None), Order.fulfillment_status == FulfillmentStatus.CANCELLED,
                 Order.payment_status.in_([PaymentStatus.REFUND_PENDING, PaymentStatus.REFUNDED, PaymentStatus.LATE_PAID_REFUND_REQUIRED]),
@@ -93,12 +94,12 @@ async def process_print_job(settings: Settings, *, factory=SessionLocal, client=
                 job.status, job.last_error = "failed", "order_payment_reversed_before_send"
                 await session.commit()
                 return True
-            if business_receipt_fields(order) and not business_preparation_window_open(order, now=now):
+            if is_pickup_day_business_meal(order) and not business_preparation_window_open(order, now=now):
                 job.status, job.last_error = "failed", "business_preparation_closed_before_send"
                 await session.commit()
                 return True
             if not confirmed_print_payment(order) and not business_preparation_print_allowed(order, job, now=now):
-                if job.snapshot.get("manual") or business_receipt_fields(order):
+                if job.snapshot.get("manual") or is_pickup_day_business_meal(order):
                     job.status, job.last_error = "failed", "order_payment_unconfirmed_before_send"
                     await session.commit()
                 return True
@@ -138,7 +139,7 @@ async def process_print_job(settings: Settings, *, factory=SessionLocal, client=
                 return True
         if (job.status == "pending" and job.kind in {"order", "amendment"} and job.content is not None
                 and job.snapshot.get("payment_status") != "已付款" and not business_preparation_print_allowed(order, job, now=now)
-                and not business_receipt_fields(order)):
+                and not is_pickup_day_business_meal(order)):
             job.status, job.last_error = "failed", "unpaid_receipt_snapshot"
             await session.commit()
             return True

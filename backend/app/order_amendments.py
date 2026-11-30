@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from .domain import aware, invoice_estimated_tax_amount, order_amendment_blocked_reason, order_shipping_tax_type
-from .business_meals import is_business_meal
+from .business_meals import is_business_meal, is_pickup_day_business_meal
 from .integrations.payment_service import lock_order_payment_subject, release_attempt_reservations
 from .models import (
     AdminAudit, FulfillmentStatus, GroupBundle, GroupBundleItem, InventoryReservation, MealEventOffering,
@@ -153,7 +153,7 @@ async def _check_resources(session, order, quantities, now):
                      if isinstance(resource, MealEventOffering) else resource.stock_quantity)
         if requested > remaining + owned[source_id]:
             raise HTTPException(409, "品項剩餘數量不足，請減少數量後重新確認")
-    if order.payment_method == PaymentMethod.CASH_ON_PICKUP or is_business_meal(order):
+    if order.payment_method == PaymentMethod.CASH_ON_PICKUP or is_pickup_day_business_meal(order):
         actual = defaultdict(int)
         for row in active:
             if row.payment_attempt_id is not None or aware(row.expires_at) <= now:
@@ -261,7 +261,7 @@ async def prepare_quantity_amendment(session, order_id, body, user, settings, *,
         from .sales_scope import require_sales_scope_allows
         require_sales_scope_allows(settings, sales_channel=order.sales_channel,
             fulfillment_method=order.fulfillment_method, meal_event_id=order.meal_event_id)
-    if order.payment_method != PaymentMethod.CASH_ON_PICKUP and not is_business_meal(order) and any(
+    if order.payment_method != PaymentMethod.CASH_ON_PICKUP and not is_pickup_day_business_meal(order) and any(
         row.status == ReservationStatus.ACTIVE and row.payment_attempt_id is None for row in order.reservations
     ):
         raise HTTPException(409, "訂單庫存保留缺少付款紀錄，請由管理員查核")
@@ -278,12 +278,12 @@ async def prepare_quantity_amendment(session, order_id, body, user, settings, *,
     if body.expected_total != quote.amount_total:
         raise HTTPException(409, detail={"message": "優惠或運費已變動，請重新確認總額", "quote": quote.model_dump(mode="json")})
     before = order_snapshot(order)
-    if order.payment_method == PaymentMethod.CASH_ON_PICKUP or is_business_meal(order):
+    if order.payment_method == PaymentMethod.CASH_ON_PICKUP or is_pickup_day_business_meal(order):
         await _adjust_cash_reservations(session, order, quantities, now)
     if order.payment_method != PaymentMethod.CASH_ON_PICKUP:
         for attempt in order.payment_attempts:
             if attempt.superseded_at is None:
-                if not is_business_meal(order):
+                if not is_pickup_day_business_meal(order):
                     await release_attempt_reservations(session, attempt)
                 attempt.superseded_at = now
                 if attempt.status == PaymentStatus.PENDING:

@@ -2013,8 +2013,10 @@ class Order(Base):
         CheckConstraint(
             "meal_booking_type != 'business' OR (sales_channel = 'meal_preorder' "
             "AND payment_method IN ('online', 'cash_on_pickup') AND invoice_buyer_type = 'company' "
-            "AND invoice_handling IS NOT NULL AND invoice_handling = 'pickup_day' AND invoice_issue_after IS NOT NULL "
-            "AND invoice_buyer_tax_id IS NOT NULL AND invoice_buyer_name IS NOT NULL)",
+            "AND invoice_buyer_tax_id IS NOT NULL AND invoice_buyer_name IS NOT NULL "
+            "AND ((invoice_handling = 'pickup_day' AND invoice_issue_after IS NOT NULL) "
+            "OR (invoice_handling = 'on_payment' AND payment_method = 'online') "
+            "OR (invoice_handling = 'external' AND payment_method = 'cash_on_pickup')))",
             name="business_meal_contract",
         ),
         UniqueConstraint("user_id", "client_request_id", name="uq_orders_user_client_request"),

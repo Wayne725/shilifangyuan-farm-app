@@ -21,7 +21,8 @@ CLOSE = OPEN + timedelta(days=1)
 
 
 def business_body(body, **overrides):
-    return {**body, 'meal_booking_type': 'business', 'invoice_buyer_type': 'company',
+    # Existing tests cover orders made under the old pickup-day invoice rule, which stay valid for open orders.
+    return {**body, 'meal_booking_type': 'business', 'invoice_handling': 'pickup_day', 'invoice_buyer_type': 'company',
         'invoice_buyer_tax_id': '15989995', 'invoice_buyer_name': '合成學校',
         'invoice_buyer_email': 'school@example.com',
         'items': [{**body['items'][0], 'quantity': 2}], **overrides}
@@ -31,7 +32,8 @@ def business_body(body, **overrides):
     {'invoice_buyer_type': 'personal', 'invoice_buyer_tax_id': None, 'invoice_buyer_name': None},
     {'invoice_buyer_tax_id': '12345678'}, {'invoice_buyer_name': ''},
     {'payment_method': 'cash_on_delivery'},
-    {'payment_method': 'cash_on_pickup', 'invoice_handling': 'external'},
+    {'payment_method': 'cash_on_pickup', 'invoice_handling': 'on_payment'},
+    {'payment_method': 'online', 'invoice_handling': 'external'},
 ])
 async def test_business_requires_company_and_supported_payment(booking_context, overrides):
     client, session, buyer, _admin, event, body = booking_context
@@ -40,11 +42,11 @@ async def test_business_requires_company_and_supported_payment(booking_context, 
     assert await session.scalar(select(func.count(Order.id))) == 0
 
 
-async def test_business_minimum_two_and_forced_invoice_policy(booking_context):
+async def test_business_minimum_two_and_old_pickup_day_rule_still_reserves_until_pickup(booking_context):
     client, session, buyer, _admin, event, body = booking_context
     result = await client.post(f'/v1/meal-events/{event.id}/orders', json=business_body(body, items=body['items']), headers=auth_headers(buyer))
     assert result.status_code == 422 and '至少' in result.text
-    result = await client.post(f'/v1/meal-events/{event.id}/orders', json=business_body(body, invoice_handling='on_payment'), headers=auth_headers(buyer))
+    result = await client.post(f'/v1/meal-events/{event.id}/orders', json=business_body(body), headers=auth_headers(buyer))
     assert result.status_code == 201, result.text
     assert result.json()['meal_booking_type'] == 'business'
     assert result.json()['invoice_handling'] == 'pickup_day'

@@ -406,10 +406,10 @@ async def test_saturday_business_only_requires_company_and_preserves_cutoff_and_
         assert standard.json()["detail"] == "此場次僅開放會餐"
         personal = await client.post(f"{root}/{action}", json={**body, "meal_booking_type": "business"}, headers=headers)
         assert personal.status_code == 422
-        external = await client.post(
-            f"{root}/{action}", json=business_body(body, payment_method="cash_on_pickup", invoice_handling="external"), headers=headers,
+        mismatched = await client.post(
+            f"{root}/{action}", json=business_body(body, payment_method="cash_on_pickup", invoice_handling="on_payment"), headers=headers,
         )
-        assert external.status_code == 422
+        assert mismatched.status_code == 422
     assert await session.scalar(select(func.count(Order.id))) == 0
 
     cutoff = datetime(2026, 11, 6, 20, tzinfo=TAIPEI)

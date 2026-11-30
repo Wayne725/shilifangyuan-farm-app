@@ -1197,14 +1197,15 @@ async def create_meal_order(
     order.fulfillment.pickup_qr_token_hash = hashlib.sha256(
         qr_token.encode("utf-8")
     ).hexdigest()
-    if body.payment_method == PaymentMethod.CASH_ON_PICKUP or body.meal_booking_type == "business":
+    pickup_day_business = body.meal_booking_type == "business" and body.invoice_handling != "on_payment"
+    if body.payment_method == PaymentMethod.CASH_ON_PICKUP or pickup_day_business:
         from ..cash_payments import reserve_cash_order
         order.meal_event = event
         try:
             await reserve_cash_order(session, order)
         except PaymentApplicationError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
-    if body.meal_booking_type == "business":
+    if pickup_day_business:
         await assign_pickup_number(session, order)
     await enqueue_order_print(session, order, user, settings)
     await session.commit()

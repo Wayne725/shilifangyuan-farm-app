@@ -62,7 +62,10 @@ def print_summary_filters(filters: OrderSummaryFilters, *, format_version: int =
 def _kitchen_condition(include_unpaid_business: bool):
     allowed = and_(Order.payment_status == PaymentStatus.PAID, Order.paid_at.is_not(None))
     if include_unpaid_business:
+        # Unpaid business bookings are prepared. Online ones count until their ordering deadline, after which
+        # they can no longer be paid and are treated as cancelled.
         allowed = or_(allowed, and_(Order.meal_booking_type == "business",
+            or_(Order.invoice_handling != "on_payment", OrderFulfillment.meal_ordering_ends_at > datetime.now(timezone.utc)),
             Order.payment_method.in_({PaymentMethod.ONLINE, PaymentMethod.CASH_ON_PICKUP}),
             Order.payment_status == PaymentStatus.PENDING,
             OrderFulfillment.status.in_([FulfillmentState.PENDING_CONFIRMATION, FulfillmentState.PREPARING, FulfillmentState.READY_FOR_PICKUP])))

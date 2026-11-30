@@ -55,8 +55,11 @@ async def arrange_order_invoice(
     order = await load_order(session, str(order_id), lock=True, refresh=True)
     await require_unheld(session, ("order", order.id))
     if is_business_meal(order):
-        if body.handling != 'pickup_day' or (body.preferences is not None and body.preferences.invoice_buyer_type != InvoiceBuyerType.COMPANY):
-            raise HTTPException(422, '會餐須以公司發票於取餐日開立')
+        if order.invoice_handling == 'external':
+            raise HTTPException(422, '現金會餐由合作社現場開立紙本發票')
+        expected = 'pickup_day' if order.invoice_handling == 'pickup_day' else 'on_payment'
+        if body.handling != expected or (body.preferences is not None and body.preferences.invoice_buyer_type != InvoiceBuyerType.COMPANY):
+            raise HTTPException(422, '會餐須以公司發票於取餐日開立' if expected == 'pickup_day' else '線上付款的會餐須以公司發票於付款後開立')
     if not body.confirm_not_invoiced_elsewhere:
         raise HTTPException(422, "請確認此筆未由其他系統開立發票")
     if order.payment_status != PaymentStatus.PAID or order.cancelled_at is not None:

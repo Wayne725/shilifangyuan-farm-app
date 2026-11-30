@@ -209,7 +209,7 @@ function MealEventOrder({ eventId, initialPickupAt }: { eventId: string; initial
         needs_utensils: needsUtensils,
         contact_email: contactEmail.trim(),
         payment_method: paymentMethod,
-        ...(business ? { meal_booking_type: "business", invoice_handling: "pickup_day" } : {}),
+        ...(business ? { meal_booking_type: "business" } : {}),
         ...invoicePreferencePayload(invoicePreference),
       }),
     }),
@@ -241,7 +241,7 @@ function MealEventOrder({ eventId, initialPickupAt }: { eventId: string; initial
       if (!pickupNoteReady) throw new Error("請填寫校內取餐位置");
       if (noteLengthError) throw new Error(noteLengthError);
       const input = {
-        ...(business ? { mealBookingType: "business" as const, invoiceHandling: "pickup_day" as const } : {}),
+        ...(business ? { mealBookingType: "business" as const } : {}),
         eventId,
         couponCode,
         expectedTotal: quote.data?.amount_total,
@@ -658,14 +658,16 @@ function MealEventOrder({ eventId, initialPickupAt }: { eventId: string; initial
           {contactPhoneError && <p id="meal-contact-phone-error" className="form-error" role="alert">請輸入完整手機號碼或含區碼的市話</p>}
           {business && <fieldset className="meal-booking-type meal-business-payment" disabled={checkout.isPending}>
             <legend>付款方式</legend>
-            <label className={!cashBusiness ? "selected" : ""}><input type="radio" name="meal-payment-method" checked={!cashBusiness} onChange={() => setDraft(current => ({ ...current, businessCash: undefined }))} />線上付款（取餐當日）</label>
-            <label className={cashBusiness ? "selected" : ""}><input type="radio" name="meal-payment-method" checked={cashBusiness} onChange={() => setDraft(current => ({ ...current, businessCash: true }))} />現金付款（取餐時付現）</label>
+            <label className={!cashBusiness ? "selected" : ""}><input type="radio" name="meal-payment-method" checked={!cashBusiness} onChange={() => setDraft(current => ({ ...current, businessCash: undefined }))} />線上付款（電子發票）</label>
+            <label className={cashBusiness ? "selected" : ""}><input type="radio" name="meal-payment-method" checked={cashBusiness} onChange={() => setDraft(current => ({ ...current, businessCash: true }))} />現金付款（取餐時付現・紙本發票）</label>
           </fieldset>}
           {business && user && <LineReminderOptIn />}
           <div className="meal-checkout-settings">
-            {business && <p className="meal-business-invoice">{cashBusiness ? "請於取餐時付現給工作人員，發票會在收款後開立。" : "發票於取餐當日開立"}</p>}
+            {business && <p className="meal-business-invoice">{cashBusiness
+              ? "請於取餐時付現給工作人員，合作社會現場開立紙本統編發票，發票日期為用餐當日。"
+              : "下單後立即線上付款，付款完成即開立電子統編發票（發票日期為訂餐當日），寄到發票 Email，可自行下載列印。"}</p>}
             <section className="meal-invoice-settings" aria-label="電子發票設定">
-              <div className="meal-invoice-heading"><h3>電子發票</h3>
+              <div className="meal-invoice-heading"><h3>{cashBusiness ? "發票資料（紙本統編發票）" : "電子發票"}</h3>
                 {invoicePreferenceIsValid(invoicePreference) && <button type="button" className="text-link" aria-expanded={editingInvoice} aria-controls="meal-invoice-fields" onClick={() => setEditingInvoice(!editingInvoice)}>{editingInvoice ? "完成發票設定" : "修改發票設定"}</button>}
               </div>
               <div id="meal-invoice-fields" hidden={!editingInvoice && invoicePreferenceIsValid(invoicePreference)}><InvoicePreferenceFields key={mealBookingType} lockBuyerType={business} deferErrors={business} submitted={submitted} onChange={(value) => { setEditingInvoice(true); setInvoicePreference(value); }} sectionNumber="02" showHeading={false} value={invoicePreference} /></div>
@@ -694,7 +696,7 @@ function MealEventOrder({ eventId, initialPickupAt }: { eventId: string; initial
           ) : (
             <button className="button button-system full-width" type="button" disabled={checkoutDisabled} onClick={() => attemptCheckout()}>
               {checkout.isPending ? "建立餐點訂單中…" : business
-                ? cashBusiness ? "送出會餐訂單（取餐時付現）" : "送出會餐訂單（取餐當日付款）"
+                ? cashBusiness ? "送出會餐訂單（取餐時付現）" : "送出會餐訂單並前往線上付款"
                 : "預訂並前往線上付款"}
             </button>
           )}
