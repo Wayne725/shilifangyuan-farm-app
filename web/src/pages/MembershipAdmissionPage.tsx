@@ -13,6 +13,7 @@ import {
 } from "../lib/membership-admission";
 import type { MembershipSummary, User } from "../lib/types";
 import "./MembershipAdmissionPage.css";
+import { EmailTypoHint } from "../components/EmailTypoHint";
 
 type Step = 1 | 2 | 3 | 4;
 type Command =
@@ -276,6 +277,7 @@ function AdmissionWorkspace({ user }: { user: User }) {
             <label className="field"><span>出生日期</span><input required type="date" autoComplete="bday" value={draft.profile.birth_date} onChange={event => editProfile("birth_date", event.target.value)} /></label>
             <label className="field"><span>手機</span><input required type="tel" autoComplete="tel" minLength={8} maxLength={40} value={draft.profile.phone} onChange={event => editProfile("phone", event.target.value)} /></label>
             <label className="field"><span>聯絡 Email</span><input required type="email" autoComplete="email" maxLength={254} value={draft.profile.contact_email} onChange={event => editProfile("contact_email", event.target.value)} /></label>
+            <EmailTypoHint value={draft.profile.contact_email} onFix={email => editProfile("contact_email", email)} />
             <label className="field wide"><span>現居地址</span><input required autoComplete="street-address" maxLength={500} value={draft.profile.address} onChange={event => editProfile("address", event.target.value)} /></label>
             <label className="field wide"><span>緊急聯絡人與電話</span><input required maxLength={200} value={draft.profile.emergency_contact} onChange={event => editProfile("emergency_contact", event.target.value)} /></label>
           </div>

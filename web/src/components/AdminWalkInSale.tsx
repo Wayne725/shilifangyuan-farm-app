@@ -7,6 +7,7 @@ import { invoiceStatusLabel } from "../lib/labels";
 import { isTaiwanTaxId } from "./InvoicePreferenceFields";
 import { RecentManualInvoiceRecords } from "./AdminManualInvoiceRecords";
 import "./AdminWalkInSale.css";
+import { EmailTypoHint } from "./EmailTypoHint";
 
 const requestKey = "slf_admin_walk_in_request_v1";
 type ProductCategory = "meal" | "regular";
@@ -90,7 +91,7 @@ function WalkInInvoiceFields({ value, onChange }: { value: InvoicePreference; on
         <label className={!mobile ? "selected" : ""}><input type="radio" name="walk-in-carrier" checked={!mobile} onChange={() => onChange({ ...value, carrierType: "cloud" })}/><strong>Email 會員載具</strong></label>
         {mobile && <label className="invoice-barcode-field">手機條碼<input aria-label="手機條碼" required maxLength={8} autoCapitalize="characters" placeholder="/AB12+-." aria-invalid={barcodeError || undefined} aria-describedby={barcodeError ? "walk-in-barcode-error" : undefined} onBlur={() => setTouched(current => ({ ...current, barcode: true }))} value={value.carrierValue || ""} onChange={event => onChange({ ...value, carrierValue: event.target.value.trim().toUpperCase() })}/>{barcodeError && <span className="invoice-field-error" id="walk-in-barcode-error">請輸入以 / 開頭的 8 碼手機條碼</span>}</label>}
       </div>
-      <div className="invoice-delivery-form"><label className="invoice-email-field">發票通知 Email<input aria-label="發票通知 Email" type="email" inputMode="email" autoComplete="off" required={!mobile} maxLength={mobile ? 80 : 64} placeholder="name@example.com" aria-invalid={emailError || undefined} aria-describedby={emailError ? "walk-in-email-error" : undefined} onBlur={() => setTouched(current => ({ ...current, email: true }))} value={value.buyerEmail} onChange={event => onChange({ ...value, buyerEmail: event.target.value })}/></label>{emailError && <p className="invoice-field-error" id="walk-in-email-error">請輸入正確的 Email 格式</p>}</div>
+      <div className="invoice-delivery-form"><label className="invoice-email-field">發票通知 Email<input aria-label="發票通知 Email" type="email" inputMode="email" autoComplete="off" required={!mobile} maxLength={mobile ? 80 : 64} placeholder="name@example.com" aria-invalid={emailError || undefined} aria-describedby={emailError ? "walk-in-email-error" : undefined} onBlur={() => setTouched(current => ({ ...current, email: true }))} value={value.buyerEmail} onChange={event => onChange({ ...value, buyerEmail: event.target.value })}/></label><EmailTypoHint value={value.buyerEmail} onFix={email => onChange({ ...value, buyerEmail: email })} />{emailError && <p className="invoice-field-error" id="walk-in-email-error">請輸入正確的 Email 格式</p>}</div>
     </div>
   </div>;
 }

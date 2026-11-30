@@ -8758,3 +8758,29 @@ html[data-text-size="large"] { font-size: 20px; }
   font-size: 1.5rem;
   font-weight: 700;
 }
+
+.email-typo-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+  padding: 8px 12px;
+  color: #6b4a16;
+  background: #f6ead0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.email-typo-hint strong {
+  overflow-wrap: anywhere;
+}
+
+.email-typo-hint .button {
+  min-height: 32px;
+  padding: 4px 12px;
+}
+
+.field-grid > .email-typo-hint {
+  grid-column: 1 / -1;
+}

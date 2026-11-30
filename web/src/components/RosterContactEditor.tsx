@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import type { apiFetch } from "../lib/api";
+import { EmailTypoHint } from "./EmailTypoHint";
 
 type Contact = { legal_name: string; email: string; phone: string; address: string; updated_at: string };
 
@@ -40,6 +41,7 @@ function RosterContactForm({ contact, path, request, onDone }: {
   return <form className="social-form" aria-label="更正社員名冊" onSubmit={event => { event.preventDefault(); if (!save.isPending) save.mutate(); }}>
     <label className="field"><span>社員姓名</span><input required maxLength={80} value={draft.legal_name} onChange={event => setDraft({ ...draft, legal_name: event.target.value })} /></label>
     <label className="field"><span>聯絡 Email</span><input required type="email" value={draft.email} onChange={event => setDraft({ ...draft, email: event.target.value })} /></label>
+    <EmailTypoHint value={draft.email} onFix={email => setDraft({ ...draft, email })} />
     <label className="field"><span>聯絡電話</span><input required type="tel" maxLength={40} value={draft.phone} onChange={event => setDraft({ ...draft, phone: event.target.value })} /></label>
     <label className="field"><span>地址</span><input maxLength={500} value={draft.address} onChange={event => setDraft({ ...draft, address: event.target.value })} /></label>
     {save.error && <p className="form-error" role="alert">{save.error.message}</p>}
