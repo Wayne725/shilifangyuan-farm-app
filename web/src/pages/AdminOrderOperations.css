@@ -111,3 +111,6 @@
 .admin-order-contact > div { display: grid; gap: .25rem; min-width: 0; max-width: 100%; }
 .admin-order-contact dt { color: var(--color-muted, #536055); font-size: .875rem; }
 .admin-order-contact dd { margin: 0; overflow-wrap: anywhere; }
+.admin-order-category-tabs { flex-wrap: wrap; margin-bottom: 24px; }
+.admin-order-category-tabs button { flex: 1 1 0; min-width: 96px; max-width: 180px; min-height: 48px; padding: 12px 10px; }
+.admin-order-category-tabs button:focus-visible { outline: 2px solid var(--moss-dark); outline-offset: -4px; }

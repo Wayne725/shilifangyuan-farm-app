@@ -2127,6 +2127,7 @@ class MealCancellationQueueRead(ApiModel):
 
 class MealOrderSearchFilters(BaseModel):
     business_unpaid: bool = False
+    hide_unpaid_standard: bool = False
     cash_uncollected: bool = False
     search: str = Field(default="", max_length=100)
     date_from: Optional[date] = Field(default=None, ge=date(2, 1, 1), le=date(9998, 12, 31))
