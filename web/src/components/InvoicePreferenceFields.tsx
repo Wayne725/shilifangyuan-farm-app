@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import type { InvoicePreference } from "../lib/commerce";
 import "./InvoicePreferenceFields.css";
+import { EmailTypoHint } from "./EmailTypoHint";
 
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -323,6 +324,7 @@ export function InvoicePreferenceFields({
               value={value.buyerEmail}
             />
           </label>
+          <EmailTypoHint value={value.buyerEmail} onFix={email => onChange({ ...value, buyerEmail: email })} />
           {showEmailError && <p id={emailErrorId} className="invoice-field-error">{emailError}</p>}
         </div>
 

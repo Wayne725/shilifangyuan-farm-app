@@ -39,6 +39,7 @@ import type {
   MealOptionSelection,
   PickupLocation,
 } from "../lib/types";
+import { EmailTypoHint } from "../components/EmailTypoHint";
 
 const MEAL_NOTE_MAX_LENGTH = 500;
 
@@ -646,6 +647,12 @@ function MealEventOrder({ eventId, initialPickupAt }: { eventId: string; initial
               setBusinessPreference(fillInvoiceEmail);
             }
           }} onChange={event => setEmailInput({ userId: user?.id || "", value: event.target.value })} /></label>
+          <EmailTypoHint value={contactEmail} onFix={email => {
+            const replaceTypo = (preference: InvoicePreference) => preference.buyerEmail === contactEmail.trim() ? { ...preference, buyerEmail: email } : preference;
+            setEmailInput({ userId: user?.id || "", value: email });
+            setStandardPreference(replaceTypo);
+            setBusinessPreference(replaceTypo);
+          }} />
           {contactEmailError && <p id="meal-contact-email-error" className="form-error" role="alert">請輸入有效的聯絡 Email</p>}
           <label className="field"><span>聯絡電話</span><input type="tel" required autoComplete="tel" maxLength={40} value={contactPhone} aria-invalid={contactPhoneError} aria-describedby={contactPhoneError ? "meal-contact-phone-error" : undefined} onBlur={() => setTouched(current => ({ ...current, phone: true }))} onChange={event => setPhoneInput({ userId: user?.id || "", value: event.target.value })} /></label>
           {contactPhoneError && <p id="meal-contact-phone-error" className="form-error" role="alert">請輸入完整手機號碼或含區碼的市話</p>}

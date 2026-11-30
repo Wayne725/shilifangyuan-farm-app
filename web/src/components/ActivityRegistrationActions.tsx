@@ -4,6 +4,7 @@ import { ApiError, apiFetch, formatMoney } from '../lib/api';
 import { activityAccessDenied, activityDate, activityMembershipLabel, activityPaymentLabel, activityRefundLabel, activityRegistrationLabel, canPayActivity, createActivityPayment, type ActivityCharge, type ActivityRegistration } from '../lib/activities';
 import { openActivityHandoff } from '../lib/checkout-navigation';
 import { useDeadlineClock } from '../lib/use-deadline-clock';
+import { EmailTypoHint } from './EmailTypoHint';
 
 export function ActivityChargeDetails({charge, onDone, onDenied}: {charge: ActivityCharge; onDone: () => void; onDenied: () => void}) {
   const now=useDeadlineClock(charge.expires_at);
@@ -35,5 +36,5 @@ export function ActivityRegistrationActions({registration, onDone, onDenied}: {r
 function ActivityContactForm({registration,onDone,onDenied}:{registration:ActivityRegistration;onDone:()=>void;onDenied:()=>void}) {
   const [open,setOpen]=useState(false),[name,setName]=useState(registration.contact_name||""),[email,setEmail]=useState(registration.contact_email||"");
   const save=useMutation({mutationFn:()=>apiFetch(`/v1/activities/${registration.activity_id}/register`,{method:"POST",body:JSON.stringify({contact_name:name.trim(),contact_email:email.trim()})}),onSuccess:()=>{setOpen(false);onDone();},onError:error=>{if(activityAccessDenied(error))onDenied();}});
-  return <><button className="button button-quiet" onClick={()=>setOpen(!open)}>更新聯絡資料</button>{open&&<form className="activity-action-form" aria-label="更新候補聯絡資料" onSubmit={event=>{event.preventDefault();save.mutate();}}><label className="field"><span>聯絡姓名</span><input required maxLength={160} value={name} onChange={event=>setName(event.target.value)}/></label><label className="field"><span>通知 Email</span><input required type="email" value={email} onChange={event=>setEmail(event.target.value)}/></label>{save.isError&&<p className="form-error">{save.error.message}</p>}<button className="button button-primary" disabled={save.isPending}>儲存聯絡資料</button></form>}</>;
+  return <><button className="button button-quiet" onClick={()=>setOpen(!open)}>更新聯絡資料</button>{open&&<form className="activity-action-form" aria-label="更新候補聯絡資料" onSubmit={event=>{event.preventDefault();save.mutate();}}><label className="field"><span>聯絡姓名</span><input required maxLength={160} value={name} onChange={event=>setName(event.target.value)}/></label><label className="field"><span>通知 Email</span><input required type="email" value={email} onChange={event=>setEmail(event.target.value)}/></label><EmailTypoHint value={email} onFix={setEmail}/>{save.isError&&<p className="form-error">{save.error.message}</p>}<button className="button button-primary" disabled={save.isPending}>儲存聯絡資料</button></form>}</>;
 }
