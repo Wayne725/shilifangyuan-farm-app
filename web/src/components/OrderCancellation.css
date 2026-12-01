@@ -15,3 +15,8 @@
   .admin-cancel-dialog { padding: 24px 20px; }
   .admin-cancel-dialog .form-actions > .button { flex: 1; }
 }
+.order-contact-phones { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+.order-contact-phones h3 { margin: 0 0 8px; font-size: 1rem; }
+.order-contact-phones ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.order-contact-phones a { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--ink); text-decoration: none; }
+.order-contact-phones a strong { font-variant-numeric: tabular-nums; text-decoration: underline; }

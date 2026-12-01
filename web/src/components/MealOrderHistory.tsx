@@ -11,6 +11,7 @@ import { useOrderHistory } from "../lib/use-order-history";
 import { DataState, LoadingLines } from "../components/Shared";
 import { InvoiceTaxSummary } from "../components/InvoiceTaxSummary";
 import { OrderCancellationContact } from "./OrderCancellationContact";
+import { OrderContactPhones } from "./OrderContactPhones";
 import { useAuth } from "../context/AuthContext";
 import { openOrderHandoff } from "../lib/checkout-navigation";
 import { formatDateTime, formatMoney } from "../lib/api";
@@ -92,6 +93,7 @@ export function MealOrderHistory({ orderId, embedded = false }: { orderId?: stri
       <p className="meal-order-created-at">下單時間：{formatDateTime(selected.created_at)}</p>
       {pay.isError && <p className="form-error">{pay.error.message}</p>}
       {!["expired", "failed"].includes(selected.payment_status) && <OrderCancellationContact />}
+      <OrderContactPhones />
       </article> : <DataState title="找不到這筆便當訂單" detail="請從左方或上方的訂單清單選擇一筆訂單。" />}</div>}
       {orders.isFetchNextPageError && <p className="form-error" role="alert">更多餐點訂單暫時無法讀取：{orders.error.message}</p>}
       {orders.hasNextPage && <button className="button button-quiet" type="button" disabled={orders.isFetching} onClick={() => void orders.fetchNextPage()}>{orders.isFetchingNextPage ? "載入更多中…" : orders.isFetchNextPageError ? "重試載入更多" : "載入更多訂單"}</button>}

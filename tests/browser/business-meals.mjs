@@ -35,7 +35,7 @@ async function fixture(t, { time = '2030-01-01T10:00:00+08:00', storedOrder = or
     if (path === '/v1/meal-checkout/contact') return route.fulfill({ json: { phone: '0912345678' } });
     if (path === '/v1/meal-announcements') return route.fulfill({ json: [] });
     if (path === '/v1/auth/line/status') return route.fulfill({ json: { ready: true, linked: lineLinked, identity_verified: lineLinked, message: '' } });
-    if (path === '/v1/platform') return route.fulfill({ json: { orders_open: true, support_phone: '071234567', closed_message: '' } });
+    if (path === '/v1/platform') return route.fulfill({ json: { orders_open: true, support_phone: '071234567', delivery_phone: '0912-000-111', closed_message: '' } });
     if (path === '/v1/notifications') return route.fulfill({ json: [] });
     if (path === '/v1/pickup-locations') {
       if (pickupResponseDelay && url.searchParams.get('business_meal') === 'true') await new Promise(resolve => setTimeout(resolve, pickupResponseDelay));
@@ -349,6 +349,22 @@ test('當日仍須API付款權限；缺時段或權限時禁止送出付款', as
   assert.deepEqual(state.errors, []);
 });
 
+test('訂單明細列出訂餐發票與送餐進度兩支電話', async t => {
+  const { page, state } = await fixture(t, { time: '2030-01-02T10:00:00+08:00' });
+  await page.goto(`${base}/meal-orders`);
+  const contact = page.getByRole('region', { name: '聯絡合作社', exact: true });
+  await contact.getByRole('heading', { name: '有問題請來電', exact: true }).waitFor();
+  const links = contact.getByRole('link');
+  assert.equal(await links.count(), 2);
+  assert.deepEqual(await links.evaluateAll(anchors => anchors.map(anchor => anchor.getAttribute('href'))), ['tel:071234567', 'tel:0912000111']);
+  assert.match(await links.first().innerText(), /訂餐、發票問題\s*071234567/);
+  assert.match(await links.last().innerText(), /送餐進度\s*0912-000-111/);
+  if (process.env.BROWSER_SCREENSHOT_DIR) await contact.screenshot({ path: `${process.env.BROWSER_SCREENSHOT_DIR}/order-contact-phones.png` });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+  assert.deepEqual(state.errors, []);
+  assert.deepEqual(state.unknown, []);
+});
+
 test('取餐當日付款按鈕只建立原會餐的金流交易', async t => {
   const { page, state } = await fixture(t, { time: '2030-01-02T10:00:00+08:00' });
   await page.goto(`${base}/meal-orders`);
@@ -384,7 +400,9 @@ test('後台會餐未付款篩選帶入專用條件，顯示逾期追蹤標記',
 test('便當彙總直接預覽未付款會餐及份數小計', async t => {
   const { page, state } = await fixture(t, { role: 'admin' });
   await page.goto(`${base}/admin?section=summary`);
-  await page.getByText('會餐 · 未付款', { exact: true }).waitFor();
+  const products = page.getByRole('region', { name: '商品明細表格', exact: true });
+  await products.getByRole('rowheader', { name: meal.meal_name, exact: true }).waitFor();
+  assert.equal(await products.getByText('會餐 · 未付款', { exact: true }).count(), 0, '畫面上的商品明細不再分會餐與付款狀態');
   assert.equal(await page.getByRole('checkbox', { name: '列印時含未付款會餐', exact: true }).count(), 0);
   await page.getByRole('button', { name: '列印彙總單', exact: true }).click();
   await page.getByText('已付款訂單及未付款會餐，均須未取消', { exact: true }).waitFor();

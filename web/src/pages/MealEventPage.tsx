@@ -665,7 +665,7 @@ function MealEventOrder({ eventId, initialPickupAt }: { eventId: string; initial
           <div className="meal-checkout-settings">
             {business && <p className="meal-business-invoice">{cashBusiness
               ? "請於取餐時付現給工作人員，合作社會現場開立紙本統編發票，發票日期為用餐當日。"
-              : "下單後立即線上付款，付款完成即開立電子統編發票（發票日期為訂餐當日），寄到發票 Email，可自行下載列印。"}</p>}
+              : "下單後立即線上付款，付款完成即開立電子統編發票（發票日期為訂餐當日），寄到發票 Email，可自行下載列印，另附訂單有實際用餐日期，可配合一起報帳。"}</p>}
             <section className="meal-invoice-settings" aria-label="電子發票設定">
               <div className="meal-invoice-heading"><h3>{cashBusiness ? "發票資料（紙本統編發票）" : "電子發票"}</h3>
                 {invoicePreferenceIsValid(invoicePreference) && <button type="button" className="text-link" aria-expanded={editingInvoice} aria-controls="meal-invoice-fields" onClick={() => setEditingInvoice(!editingInvoice)}>{editingInvoice ? "完成發票設定" : "修改發票設定"}</button>}

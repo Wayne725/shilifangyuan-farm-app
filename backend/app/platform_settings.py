@@ -30,6 +30,7 @@ class PlatformSettings(BaseModel):
     orders_open: bool = True
     closed_message: str = Field(default="目前暫停接受新訂單", min_length=1, max_length=200)
     support_phone: str = Field(default="", max_length=40)
+    delivery_phone: str = Field(default="", max_length=40)
     printer_brand: str = Field(default="", max_length=80)
     printer_model: str = Field(default="", max_length=80)
     printer_connection: Literal["unknown", "usb", "network", "bluetooth", "browser"] = "unknown"
@@ -37,7 +38,7 @@ class PlatformSettings(BaseModel):
     public_information: PublicInformation = Field(default_factory=PublicInformation)
     meal_order_notice: MealOrderNotice = Field(default_factory=MealOrderNotice)
 
-    @field_validator("support_phone")
+    @field_validator("support_phone", "delivery_phone")
     @classmethod
     def validate_support_phone(cls, value: str) -> str:
         if not value:

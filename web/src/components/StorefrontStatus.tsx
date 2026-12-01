@@ -7,6 +7,7 @@ export interface StorefrontStatus {
   orders_open: boolean;
   closed_message: string;
   support_phone?: string;
+  delivery_phone?: string;
   public_information?: PublicInformation | null;
   meal_order_notice?: { title: string; message: string } | null;
   sales_scope?: "all" | "meals_only" | "pickup";
