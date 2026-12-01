@@ -72,10 +72,8 @@ def _kitchen_condition(include_unpaid_business: bool):
     return allowed
 
 
-def _summary_lines(filters: OrderSummaryFilters, *, confirmed_paid: bool = False):
-    start = datetime.combine(filters.starts_on, time.min, TAIPEI).astimezone(timezone.utc)
-    end = datetime.combine(filters.ends_on + timedelta(days=1), time.min, TAIPEI).astimezone(timezone.utc)
-    active = and_(
+def _active_order():
+    return and_(
         Order.cancelled_at.is_(None),
         Order.payment_status.in_([PaymentStatus.PENDING, PaymentStatus.PAID]),
         case(
@@ -83,6 +81,17 @@ def _summary_lines(filters: OrderSummaryFilters, *, confirmed_paid: bool = False
             else_=Order.fulfillment_status != FulfillmentStatus.CANCELLED,
         ),
     )
+
+
+def kitchen_order_condition():
+    # The summary's effective orders: paid ones plus business bookings that are still to be prepared.
+    return and_(_active_order(), _kitchen_condition(True))
+
+
+def _summary_lines(filters: OrderSummaryFilters, *, confirmed_paid: bool = False):
+    start = datetime.combine(filters.starts_on, time.min, TAIPEI).astimezone(timezone.utc)
+    end = datetime.combine(filters.ends_on + timedelta(days=1), time.min, TAIPEI).astimezone(timezone.utc)
+    active = _active_order()
     state = case(
         (and_(active, Order.payment_status == PaymentStatus.PAID), "paid"),
         (and_(active, Order.payment_status == PaymentStatus.PENDING), "pending"),

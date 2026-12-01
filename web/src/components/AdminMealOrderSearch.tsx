@@ -1,5 +1,5 @@
 import { OrderQuantityAmendment } from "./OrderQuantityAmendment";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
@@ -27,7 +27,7 @@ const workQueues = [
   { key: "pending_cancellation", title: "退單待審", detail: "等待核准或拒絕" },
   { key: "refund_attention", title: "退款待處理", detail: "退款中、晚付款或退款失敗" },
   { key: "invoice_attention", title: "發票待處理", detail: "開票／作廢錯誤或失敗工作" },
-  { key: "today_pickup", title: "今日待取餐", detail: "已付款且仍可取餐" },
+  { key: "today_meals", title: "今日便當份數", detail: "今天取餐的有效訂單，與訂單彙整相同" },
   { key: "today_business_cash_uncollected", title: "今日現金未收", detail: "今日取餐的現金會餐" },
 ] as const;
 
@@ -62,7 +62,10 @@ export function AdminMealOrderSearch({ initialSearch = "", initialQueue = "all" 
     <header className="meal-order-search-heading"><div><h2 id="meal-order-search-heading">全部便當訂單</h2></div><button className="button button-quiet" type="button" disabled={orders.isFetching || summary.isFetching} onClick={() => { void orders.refetch(); void summary.refetch(); }}>重新整理</button></header>
     <div className="meal-operation-tasks" aria-label="全部便當營運待辦">
       {workQueues.map((queue) => <button key={queue.key} type="button" aria-pressed={filters.work_queue === queue.key} onClick={() => apply({ ...emptyFilters, work_queue: queue.key })}>
-        <span>{queue.title}</span><strong>{summary.data?.[queue.key] ?? "—"}</strong>
+        <span>{queue.title}</span>
+        {queue.key === "today_meals"
+          ? <><strong>{summary.data?.today_meal_portions ?? "—"} 份</strong>{summary.data && <small>{summary.data.today_meals} 筆訂單</small>}</>
+          : <strong>{summary.data?.[queue.key] ?? "—"}</strong>}
       </button>)}
     </div>
     <MealDateCards label="快速取餐日期" selected={filters.work_queue === "all" ? { start: filters.date_from, end: filters.date_to } : { start: "-", end: "-" }}
@@ -100,17 +103,18 @@ export function AdminMealOrderSearch({ initialSearch = "", initialQueue = "all" 
   </section>;
 }
 
+function MealFulfillmentBadge({ order }: { order: MealAdminOrderItem["order"] }) {
+  if (order.cancelled_at) return <OrderStatusBadge kind="fulfillment" status="cancelled" label="已取消" />;
+  if (Date.parse(order.pickup_end) <= Date.now()) return <OrderStatusBadge kind="fulfillment" status={order.fulfillment_status} label="取餐時段已結束" />;
+  // Paid meals need no staff action before pickup; the status advances automatically.
+  if (order.fulfillment_status === "pending" && order.payment_status === "paid") return <OrderStatusBadge kind="fulfillment" status="pending" label="已成立" tone="complete" />;
+  return <OrderStatusBadge kind="fulfillment" status={order.fulfillment_status} label={fulfillmentLabels[order.fulfillment_status] || "狀態待確認"} />;
+}
+
 function MealOperationOrder({ item }: { item: MealAdminOrderItem }) {
   const { order } = item;
   const cancellation = order.cancellation_request?.status === "pending" && ["expired", "failed"].includes(order.payment_status)
     ? null : order.cancellation_request;
-  const client = useQueryClient();
-  const update = useMutation({
-    mutationFn: (status: string) => apiFetch(`/v1/admin/meal-kitchen/orders/${order.id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
-    onSuccess: () => Promise.all(["admin-meal-orders", "admin-meal-operations-summary", "admin-meal-event-orders", "meal-kitchen", "meal-kitchen-ticket", "admin-orders", "meal-orders"].map((key) => client.invalidateQueries({ queryKey: [key] }))),
-    onError: () => void client.invalidateQueries({ queryKey: ["admin-meal-orders"] }),
-  });
-  const canPrepare = order.payment_status === "paid" && !order.cancelled_at && Date.parse(order.pickup_end) > Date.now();
   return <article className={["meal-operation-order", orderToneClass(order)].filter(Boolean).join(" ")}>
     <header><div><OrderToneTag order={order} />{order.pickup_number && <p className="meal-pickup-number">取餐號碼 {order.pickup_number}</p>}<h3 className="order-number">{displayOrderNumber(order.order_number)}</h3><p>{item.customer_name} · {item.customer_email} · {order.contact_phone || "未提供電話"}</p></div><strong>{formatMoney(order.amount_total)}</strong></header>
     <p><strong>預計取餐：{formatMealDateTime(order.pickup_at || order.pickup_start)}</strong>{!order.pickup_at && "（舊訂單未指定，顯示場次開始時間）"}</p>
@@ -119,12 +123,12 @@ function MealOperationOrder({ item }: { item: MealAdminOrderItem }) {
     {order.kitchen_note && <p>餐點備註：{order.kitchen_note}</p>}
     <p>餐具：{order.needs_utensils ? "需要餐具" : "不需要餐具"}</p>
     <p>{order.items.map((meal) => `${meal.meal_name} × ${meal.quantity}`).join("、")}</p>
-    <div className="operation-state"><OrderStatusBadge kind="payment" status={order.payment_status} label={order.payment_status === "expired" && !order.cancelled_at ? "付款逾期" : undefined} /><OrderStatusBadge kind="fulfillment" status={order.cancelled_at ? "cancelled" : order.fulfillment_status} label={order.cancelled_at ? "已取消" : Date.parse(order.pickup_end) <= Date.now() ? "取餐時段已結束" : fulfillmentLabels[order.fulfillment_status] || "狀態待確認"} /><OrderStatusBadge kind="invoice" status={order.invoice_status} /></div>
+    <div className="operation-state"><OrderStatusBadge kind="payment" status={order.payment_status} label={order.payment_status === "expired" && !order.cancelled_at ? "付款逾期" : undefined} /><MealFulfillmentBadge order={order} /><OrderStatusBadge kind="invoice" status={order.invoice_status} /></div>
     {item.invoice_failure_hint && <p className="form-error invoice-failure-hint">{item.invoice_failure_hint}</p>}
     {cancellation && <p className="meal-order-review-status">{reviewLabels[cancellation.status]}{cancellation.status === "pending" && "，訂單尚未取消"}</p>}
     <p>付款方式：{mealPaymentMethodLabel(order)}</p>
     <AdminLineReminder item={item} />
-    <OrderQuantityAmendment order={order} disabled={update.isPending} />
+    <OrderQuantityAmendment order={order} />
     <AdminCancelOrder order={order} /><AdminCashPayment order={order} />
     <details><summary>{cancellation ? "查看餐點、發票與退單明細" : "查看餐點與發票明細"}</summary>
       <ul>{order.items.map((meal, index) => <li key={`${meal.offering_id}-${index}`}>{meal.meal_name} × {meal.quantity} · {formatMoney(meal.subtotal)}{meal.selections.length > 0 && <span>（{meal.selections.map((selection) => `${selection.group_name}：${selection.option_name}`).join("、")}）</span>}</li>)}</ul>
@@ -133,7 +137,6 @@ function MealOperationOrder({ item }: { item: MealAdminOrderItem }) {
       {cancellation && <div className="meal-cancellation-reason">{cancellation.reason && <p>退單原因：{cancellation.reason}</p>}<p>申請時間：{formatDateTime(cancellation.requested_at)}</p>{cancellation.review_reason && !cancellation.initiated_by_admin && <p>審核理由：{cancellation.review_reason}</p>}</div>}
       <p>下單時間：{formatDateTime(order.created_at)}</p>
     </details>
-    <div className="form-actions">{canPrepare && order.fulfillment_status === "pending" && <button className="button button-system" type="button" disabled={update.isPending} onClick={() => update.mutate("preparing")}>{update.isPending ? "更新中…" : "開始製作"}</button>}{canPrepare && order.fulfillment_status === "preparing" && <button className="button button-system" type="button" disabled={update.isPending} onClick={() => update.mutate("ready_for_pickup")}>{update.isPending ? "更新中…" : "標記待取餐"}</button>}{cancellation?.status === "pending" && <Link className="button button-system" to="/admin/meals" search={{ tab: "cancellations", q: order.order_number, order_id: order.id }}>審核這筆退單</Link>}<Link className="button button-quiet" to="/admin" search={{ q: order.order_number }}>處理付款／發票</Link></div>
-    {update.isError && <p className="form-error" role="alert">{update.error.message}</p>}
+    <div className="form-actions">{cancellation?.status === "pending" && <Link className="button button-system" to="/admin/meals" search={{ tab: "cancellations", q: order.order_number, order_id: order.id }}>審核這筆退單</Link>}<Link className="button button-quiet" to="/admin" search={{ q: order.order_number }}>處理付款／發票</Link></div>
   </article>;
 }
