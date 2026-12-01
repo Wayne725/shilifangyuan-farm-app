@@ -8,6 +8,7 @@ import { emptyPublicInformation, type PublicInformation } from "./public-informa
 interface SettingsFields {
   orders_open: boolean;
   support_phone: string;
+  delivery_phone: string;
   closed_message: string;
   printer_brand: string;
   printer_model: string;
@@ -33,6 +34,7 @@ const path = "/v1/admin/platform";
 const defaults: SettingsFields = {
   orders_open: true,
   support_phone: "",
+  delivery_phone: "",
   closed_message: "目前暫停接受新訂單",
   printer_brand: "",
   printer_model: "",
@@ -46,6 +48,7 @@ function fieldsFrom(value?: PlatformSettings): SettingsFields {
   return {
     orders_open: value?.orders_open ?? defaults.orders_open,
     support_phone: value?.support_phone ?? defaults.support_phone,
+    delivery_phone: value?.delivery_phone ?? defaults.delivery_phone,
     closed_message: value?.closed_message ?? defaults.closed_message,
     printer_brand: value?.printer_brand ?? defaults.printer_brand,
     printer_model: value?.printer_model ?? defaults.printer_model,

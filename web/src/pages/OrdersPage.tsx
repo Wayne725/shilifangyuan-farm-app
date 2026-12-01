@@ -26,6 +26,7 @@ import { attemptMatchesReturnedOrder, holdReturnedOrderActions, resolveOrderRetu
 import { DataState, LoadingLines } from "../components/Shared";
 import { InvoiceTaxSummary } from "../components/InvoiceTaxSummary";
 import { OrderCancellationContact } from "../components/OrderCancellationContact";
+import { OrderContactPhones } from "../components/OrderContactPhones";
 import { useAuth } from "../context/AuthContext";
 import { openOrderHandoff } from "../lib/checkout-navigation";
 import { ApiError, apiFetch, formatDate, formatMoney } from "../lib/api";
@@ -350,6 +351,7 @@ function OrderWorkspace() {
               {!selectedPaymentIsConfirming && paysOnPickupDay(selected) && <BusinessMealPaymentStatus order={selected} onPay={() => openPayment.mutate(selected.id)} paying={openPayment.isPending} />}
 
               {!["expired", "failed"].includes(selected.payment_status) && <OrderCancellationContact />}
+              <OrderContactPhones />
             </article>
           )}
         </div>

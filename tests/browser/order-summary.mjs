@@ -36,7 +36,8 @@ function summarize(query, source = rows) {
     && (filters.sales_channel === 'all' || row.sales_channel === filters.sales_channel)
     && (filters.order_category === 'all' || (filters.order_category === 'meal' ? row.sales_channel === 'meal_preorder' : row.sales_channel !== 'meal_preorder'))
     && (filters.status === 'all' || (filters.status === 'active' ? row.state !== 'inactive'
-      : filters.status === 'kitchen' ? row.state === 'paid' || (row.booking === 'business' && row.state === 'pending') : row.state === filters.status))
+      : filters.status === 'kitchen' ? row.state === 'paid' || (row.booking === 'business' && row.state === 'pending')
+      : filters.status === 'business' ? row.booking === 'business' && ['paid', 'pending'].includes(row.state) : row.state === filters.status))
     && row.name.includes(filters.search));
   const selected = matching.filter((row) => !filters.category || row.category === filters.category);
   const count_orders = (items) => new Set(items.map((row) => row.order_id)).size;
@@ -45,10 +46,16 @@ function summarize(query, source = rows) {
     const items = selected.filter((row) => row[field] === value);
     return { [field]: value, order_count: count_orders(items), quantity: quantity(items) };
   });
-  const products = selected.toSorted((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name))
-    .map(({ key, sales_channel, category, name, unit, quantity, booking, state }) => ({ key, sales_channel, category, name, unit, quantity, order_count: 1,
-      meal_booking_type: booking === 'business' ? 'business' : 'standard',
-      payment_status: booking === 'business' || (sales_channel === 'meal_preorder' && state !== 'paid') ? state : 'all' }));
+  // Like the API, one row per product: business and unpaid lines are not split out.
+  const merged = new Map();
+  for (const { key, sales_channel, category, name, unit, quantity: amount, order_id } of selected) {
+    const identity = JSON.stringify([sales_channel, category, name, unit]);
+    const row = merged.get(identity) ?? { key, sales_channel, category, name, unit, quantity: 0, orders: new Set() };
+    row.quantity += amount; row.orders.add(order_id ?? key);
+    merged.set(identity, row);
+  }
+  const products = [...merged.values()].toSorted((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name))
+    .map(({ orders, ...row }) => ({ ...row, order_count: orders.size }));
   const limit = Number(query.limit || 25), offset = Number(query.offset || 0);
   return {
     ...filters,
@@ -348,7 +355,7 @@ test('便當用日期卡片選取餐日，查詢可改下單日期；有效訂�
   assert.deepEqual((await cards.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))).slice(0, 3), ['1/2 週三，今天', '1/3 週四，明天', '1/4 週五']);
   assert.equal(await cards.first().getAttribute('aria-pressed'), 'true');
   assert.deepEqual([state.summaries.at(-1).query.date_basis, state.summaries.at(-1).query.starts_on, state.summaries.at(-1).query.ends_on], ['pickup', '2030-01-02', '2030-01-02']);
-  await verify_summary(page, { order_count: 2, quantity: 9, product_count: 2 });
+  await verify_summary(page, { order_count: 2, quantity: 9, product_count: 1 });
   const types = page.locator('dl[aria-label="有效訂單分類"]');
   assert.deepEqual(await types.locator('div').allInnerTexts(), ['會餐\n1 筆', '個人訂單（已付款）\n1 筆']);
   await screenshot(page, 'order-summary-meal-dates-390.png');
@@ -384,7 +391,7 @@ test('便當用日期卡片選取餐日，查詢可改下單日期；有效訂�
   await verify_read_only(page, state);
 });
 
-test('便當有效訂單與廚房單同條件，個人未付款只在其他狀態出現並另外標示', { timeout: 30000 }, async (t) => {
+test('便當有效訂單與廚房單同條件，商品明細不分會餐與付款狀態，可只看會餐', { timeout: 30000 }, async (t) => {
   const meal = rows.find((row) => row.key === 'meal');
   const { page, state } = await fixture(t, { width: 882, summaryRows: [
     { ...meal, key: 'paid', order_id: 'paid', name: '谷香雞', quantity: 14 },
@@ -397,28 +404,39 @@ test('便當有效訂單與廚房單同條件，個人未付款只在其他狀�
   const status = summary.getByRole('combobox', { name: '訂單狀態', exact: true });
   const products = page.getByRole('region', { name: '商品明細表格', exact: true });
   assert.equal(state.summaries.at(-1).query.status, 'kitchen');
-  assert.deepEqual(await status.locator('option').allTextContents(), ['有效訂單（已付款＋會餐）', '已付款', '待付款', '取消／失效／退款', '全部訂單']);
+  assert.deepEqual(await status.locator('option').allTextContents(), ['有效訂單（已付款＋會餐）', '只看會餐', '已付款', '待付款', '取消／失效／退款', '全部訂單']);
   await page.getByText('便當訂單 · 有效訂單（已付款＋會餐）', { exact: true }).waitFor();
-  await verify_summary(page, { order_count: 2, quantity: 17, product_count: 2 });
-  assert.deepEqual(await products.locator('tbody th').allTextContents(), ['谷香雞', '谷香雞會餐 · 未付款']);
+  await verify_summary(page, { order_count: 2, quantity: 17, product_count: 1 });
+  assert.deepEqual(await products.locator('tbody th').allTextContents(), ['谷香雞']);
+  assert.equal(await products.getByText(/會餐|未付款/).count(), 0);
 
-  const categories = summary.getByRole('group', { name: '訂單分類', exact: true });
-  await categories.getByRole('button', { name: '一般訂單', exact: true }).click();
+  await status.selectOption('business');
+  await summary.getByRole('button', { name: '查詢', exact: true }).click();
   await wait_for_summary(page);
-  assert.equal(state.summaries.at(-1).query.status, 'active');
-  assert.equal((await status.locator('option').allTextContents())[0], '有效訂單');
-  await categories.getByRole('button', { name: '便當訂單', exact: true }).click();
-  await page.getByText('便當訂單 · 有效訂單（已付款＋會餐）', { exact: true }).waitFor();
-  assert.equal(await status.inputValue(), 'kitchen');
+  assert.equal(state.summaries.at(-1).query.status, 'business');
+  await page.getByText('便當訂單 · 只看會餐', { exact: true }).waitFor();
+  await verify_summary(page, { order_count: 1, quantity: 3, product_count: 1 });
+  await categories_switch_resets(summary, page, state, status);
 
   await status.selectOption('all');
   await summary.getByRole('button', { name: '查詢', exact: true }).click();
   await wait_for_summary(page);
   assert.equal(state.summaries.at(-1).query.status, 'all');
-  await verify_summary(page, { order_count: 3, quantity: 22, product_count: 3 });
-  assert.deepEqual(await products.locator('tbody th').allTextContents(), ['谷香雞', '谷香雞未付款', '谷香雞會餐 · 未付款']);
+  await verify_summary(page, { order_count: 3, quantity: 22, product_count: 1 });
+  assert.deepEqual(await products.locator('tbody th').allTextContents(), ['谷香雞']);
   await verify_read_only(page, state);
 });
+
+async function categories_switch_resets(summary, page, state, status) {
+  const categories = summary.getByRole('group', { name: '訂單分類', exact: true });
+  await categories.getByRole('button', { name: '一般訂單', exact: true }).click();
+  await wait_for_summary(page);
+  assert.equal(state.summaries.at(-1).query.status, 'active', '一般訂單沒有「只看會餐」，切換後回到有效訂單');
+  assert.deepEqual(await status.locator('option').allTextContents(), ['有效訂單', '已付款', '待付款', '取消／失效／退款', '全部訂單']);
+  await categories.getByRole('button', { name: '便當訂單', exact: true }).click();
+  await page.getByText('便當訂單 · 有效訂單（已付款＋會餐）', { exact: true }).waitFor();
+  assert.equal(await status.inputValue(), 'kitchen');
+}
 
 
 test('管理員訂單及問題回報保留查詢與分類，手機無溢出', { timeout: 30000 }, async (t) => {

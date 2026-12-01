@@ -26,7 +26,7 @@ class OrderSummaryFilters(BaseModel):
     date_basis: Literal["order", "pickup"] = "order"
     sales_channel: Literal["all", "meal_preorder", "regular", "group"] = "all"
     order_category: OrderCategory = "all"
-    status: Literal["kitchen", "active", "paid", "pending", "inactive", "all"] = "active"
+    status: Literal["kitchen", "business", "active", "paid", "pending", "inactive", "all"] = "active"
     include_unpaid_business: bool = False
     search: str = Field(default="", max_length=100)
     category: str = Field(default="", max_length=100)
@@ -138,6 +138,8 @@ def _summary_lines(filters: OrderSummaryFilters, *, confirmed_paid: bool = False
         query = query.where(active)
     elif filters.status == "kitchen":
         query = query.where(active, _kitchen_condition(True))
+    elif filters.status == "business":
+        query = query.where(active, _kitchen_condition(True), Order.meal_booking_type == "business")
     elif filters.status != "all" and not (confirmed_paid and filters.include_unpaid_business and filters.status == "paid"):
         query = query.where(state == filters.status)
     if filters.search:
@@ -162,8 +164,8 @@ async def read_order_summary(session: AsyncSession, filters: OrderSummaryFilters
         func.count(func.distinct(case((and_(lines.c.meal_booking_type == "business", lines.c.state != "inactive"), lines.c.order_id)))).label("business_order_count"),
         func.count(func.distinct(case((and_(lines.c.meal_booking_type != "business", lines.c.state == "paid"), lines.c.order_id)))).label("personal_paid_order_count"),
     ))).one()._mapping)
-    group_columns = [lines.c.sales_channel, lines.c.source_kind, lines.c.source_id, lines.c.name, lines.c.unit, lines.c.category,
-                     lines.c.meal_booking_type, lines.c.payment_status]
+    # The on-screen table merges business and unpaid rows into one line per product; the status filter scopes them.
+    group_columns = [lines.c.sales_channel, lines.c.source_kind, lines.c.source_id, lines.c.name, lines.c.unit, lines.c.category]
     products = select(
         *group_columns, func.sum(lines.c.quantity).label("quantity"),
         func.count(func.distinct(lines.c.order_id)).label("order_count"),
@@ -175,7 +177,7 @@ async def read_order_summary(session: AsyncSession, filters: OrderSummaryFilters
     ).limit(filters.limit).offset(filters.offset))).mappings()
     items = [
         {"key": json.dumps([row[column.key] for column in group_columns], ensure_ascii=False, separators=(",", ":")),
-         **{field: row[field] for field in ["sales_channel", "category", "name", "unit", "quantity", "order_count", "meal_booking_type", "payment_status"]}}
+         **{field: row[field] for field in ["sales_channel", "category", "name", "unit", "quantity", "order_count"]}}
         for row in product_rows
     ]
     categories = (await session.execute(select(

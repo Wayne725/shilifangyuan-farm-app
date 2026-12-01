@@ -273,16 +273,22 @@ async def test_meal_kitchen_status_matches_print_scope_and_flags_unpaid_personal
     kitchen = await read(c, order_category="meal", status="kitchen")
     assert (kitchen["summary"]["order_count"], kitchen["summary"]["quantity"]) == (3, 3)
     assert (kitchen["summary"]["business_order_count"], kitchen["summary"]["personal_paid_order_count"]) == (2, 1)
-    assert {(row["meal_booking_type"], row["payment_status"]) for row in kitchen["products"]["items"]} == {
-        ("business", "paid"), ("business", "pending"), ("standard", "all")}
+    assert [(row["quantity"], row["order_count"]) for row in kitchen["products"]["items"]] == [(3, 3)]
+    assert all("meal_booking_type" not in row and "payment_status" not in row for row in kitchen["products"]["items"])
     printed = await build_print_summary(c.session, OrderSummaryFilters(**PARAMS, order_category="meal"))
     assert printed["summary"]["order_count"] == kitchen["summary"]["order_count"]
     assert printed["summary"]["quantity"] == kitchen["summary"]["quantity"]
 
     active = await read(c, order_category="meal", status="active")
     assert active["summary"]["order_count"] == 4
-    assert {(row["meal_booking_type"], row["payment_status"]) for row in active["products"]["items"]} == {
-        ("business", "paid"), ("business", "pending"), ("standard", "all"), ("standard", "pending")}
+    assert [(row["quantity"], row["order_count"]) for row in active["products"]["items"]] == [(4, 4)]
+
+    business = await read(c, order_category="meal", status="business")
+    assert (business["summary"]["order_count"], business["summary"]["quantity"]) == (2, 2)
+    assert (business["summary"]["business_order_count"], business["summary"]["personal_paid_order_count"]) == (2, 0)
+    assert [(row["quantity"], row["order_count"]) for row in business["products"]["items"]] == [(2, 2)]
+    printed_business = await build_print_summary(c.session, OrderSummaryFilters(**PARAMS, order_category="meal", status="business"))
+    assert printed_business["summary"]["order_count"] == printed["summary"]["order_count"]
 
 
 async def test_empty_summary_has_zero_counts_and_arrays(summary_context):

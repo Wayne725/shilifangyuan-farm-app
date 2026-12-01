@@ -1,7 +1,7 @@
 import type { OrderCategory } from "./order-category";
 
 export type OrderSummarySalesChannel = "meal_preorder" | "regular" | "group";
-export type OrderSummaryStatus = "kitchen" | "active" | "paid" | "pending" | "inactive" | "all";
+export type OrderSummaryStatus = "kitchen" | "business" | "active" | "paid" | "pending" | "inactive" | "all";
 
 export const orderSummaryChannelLabels = {
   all: "全部銷售類型",
@@ -12,6 +12,7 @@ export const orderSummaryChannelLabels = {
 
 export const orderSummaryStatusLabels = {
   kitchen: "有效訂單（已付款＋會餐）",
+  business: "只看會餐",
   active: "有效訂單",
   paid: "已付款",
   pending: "待付款",
@@ -20,7 +21,7 @@ export const orderSummaryStatusLabels = {
 } as const;
 
 export function orderSummaryStatusOptions(orderCategory: OrderCategory): OrderSummaryStatus[] {
-  return [orderCategory === "meal" ? "kitchen" : "active", "paid", "pending", "inactive", "all"];
+  return orderCategory === "meal" ? ["kitchen", "business", "paid", "pending", "inactive", "all"] : ["active", "paid", "pending", "inactive", "all"];
 }
 
 export interface OrderSummaryFilters {
@@ -35,8 +36,6 @@ export interface OrderSummaryFilters {
 }
 
 export interface OrderSummaryProduct {
-  meal_booking_type?: "standard" | "business";
-  payment_status?: "all" | "paid" | "pending" | "inactive";
   key: string;
   sales_channel: OrderSummarySalesChannel;
   category: string;

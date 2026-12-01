@@ -39,8 +39,10 @@ export function AdminSettingsPage() {
             </dl>
           </section>
           <section className="admin-settings-section">
-            <p className="eyebrow">CONTACT / 聯絡資訊</p><h2>客服與退單電話</h2>
+            <p className="eyebrow">CONTACT / 聯絡資訊</p><h2>客服與聯絡電話</h2>
+            <p>會顯示在顧客的訂單明細：客服電話標示為「訂餐、發票問題」，送餐進度電話標示為「送餐進度」；沒填的不顯示。</p>
             <label className="field"><span>客服電話（退單聯絡）</span><input type="tel" autoComplete="tel" maxLength={40} value={draft.support_phone} onChange={event => edit({ support_phone: event.target.value })} /></label>
+            <label className="field"><span>送餐進度電話<OptionalMark /></span><input type="tel" autoComplete="tel" maxLength={40} value={draft.delivery_phone} onChange={event => edit({ delivery_phone: event.target.value })} /></label>
           </section>
           <section className="admin-settings-section">
             <p className="eyebrow">MEAL NOTICE / 便當訂購須知</p><h2>便當訂購須知</h2>
