@@ -2144,7 +2144,7 @@ class MealOrderSearchFilters(BaseModel):
     review_status: Literal["all", "none", "pending", "approved", "rejected"] = "all"
     work_queue: Literal[
         "all", "pending_cancellation", "refund_attention", "invoice_attention",
-        "today_pickup", "today_business_cash_uncollected",
+        "today_pickup", "today_business_cash_uncollected", "today_meals",
     ] = "all"
     limit: int = Field(default=30, ge=1, le=100)
     offset: int = Field(default=0, ge=0)
@@ -2188,6 +2188,8 @@ class MealOperationsSummary(ApiModel):
     invoice_attention: int
     today_pickup: int
     today_business_cash_uncollected: int
+    today_meals: int = 0
+    today_meal_portions: int = 0
 
 
 class MealPickupCredentialRead(ApiModel):

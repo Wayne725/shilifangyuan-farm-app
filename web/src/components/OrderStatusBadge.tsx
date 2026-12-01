@@ -24,8 +24,8 @@ const labels = { payment: adminPaymentStatusLabel, fulfillment: fulfillmentStatu
 const kindLabels = { payment: "付款", fulfillment: "履約", invoice: "發票" };
 const indicators = { attention: Clock, progress: Clock, complete: CheckCircle, exception: WarningCircle, neutral: MinusCircle };
 
-export function OrderStatusBadge({ kind, status, label }: { kind: StatusKind; status: string; label?: string }) {
-  const tone = tones[kind][status] || "neutral";
+export function OrderStatusBadge({ kind, status, label, tone: toneOverride }: { kind: StatusKind; status: string; label?: string; tone?: StatusTone }) {
+  const tone = toneOverride || tones[kind][status] || "neutral";
   const Indicator = indicators[tone];
   const text = label || labels[kind](status);
   return <span className={`order-status-badge status-${tone}`} aria-label={`${kindLabels[kind]}：${text}`}>

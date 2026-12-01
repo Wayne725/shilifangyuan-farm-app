@@ -49,7 +49,7 @@ async function fixture(t, width) {
       if (path === '/v1/admin/meal-events') return route.fulfill({ json: state.events });
       if (path === '/v1/admin/meal-calendar') return route.fulfill({ json: { service_date: date, is_workday: true, previous_workday: '2030-01-02', next_workday: '2030-01-04', ordering_starts_at: '2030-01-01T16:00:00Z', ordering_ends_at: '2030-01-02T12:00:00Z' } });
       if (['/v1/products', '/v1/group-campaigns', '/v1/meal-events', '/v1/admin/meals'].includes(path)) return route.fulfill({ json: [] });
-      if (path === '/v1/admin/meal-operations-summary') return route.fulfill({ json: { today: '2030-01-02', pending_cancellation: 2, refund_attention: 0, invoice_attention: 0, today_pickup: 0 } });
+      if (path === '/v1/admin/meal-operations-summary') return route.fulfill({ json: { today: '2030-01-02', pending_cancellation: 2, refund_attention: 0, invoice_attention: 0, today_pickup: 0, today_meals: 4, today_meal_portions: 9 } });
       if (path === '/v1/admin/meal-orders') {
         const rows = state.orders.filter((o) => !url.searchParams.get('search') || o.order_number.includes(url.searchParams.get('search')));
         return route.fulfill({ json: { items: rows.map((o) => ({ order: o, customer_name: '測試使用者', customer_email: 'test@example.com', meal_period: 'lunch' })), total: rows.length, limit: 20, offset: 0 } });
@@ -147,11 +147,12 @@ for (const width of [1440, 390]) {
     assert.deepEqual(state.writes.map((r) => r.body.reason), ['客服核對發票狀態', '客服核對退款狀態']);
     await verify(page, state);
   });
-  test(`${width}px 快捷日期與付款下拉查詢、清單製作操作不換頁，歷史／未付款不顯示製作鍵`, async (t) => {
+  test(`${width}px 快捷日期與付款下拉查詢不換頁，已付款顯示已成立且不顯示製作鍵`, async (t) => {
     const { page, state } = await fixture(t, width);
     await page.goto(`${base}/admin/meals`);
     const row = page.locator('.meal-operation-order').filter({ hasText: 'QUICK-A' });
-    await row.getByRole('button', { name: '開始製作', exact: true }).waitFor();
+    await row.getByText('已成立', { exact: true }).waitFor();
+    await page.locator('.meal-operation-order').filter({ hasText: 'QUICK-C' }).getByText('待確認', { exact: true }).waitFor();
     assert.equal(await page.getByLabel('取餐日期（起）', { exact: true }).isVisible(), false);
     await responseAfter(page, (r) => r.url().includes('date_from=2030-01-03'), () => page.getByRole('group', { name: '快速取餐日期', exact: true }).getByRole('button', { name: /，明天$/ }).click());
     assert.equal(await page.getByRole('group', { name: '快速製作狀態', exact: true }).count(), 0);
@@ -163,11 +164,13 @@ for (const width of [1440, 390]) {
     const read = state.reads.filter((r) => r.path === '/v1/admin/meal-orders').at(-1);
     assert.equal(read.date_to, date); assert.equal(read.payment_status, 'paid');
     assert.equal(state.writes.length, 0);
-    await row.getByRole('button', { name: '開始製作', exact: true }).click();
-    await row.getByRole('button', { name: '標記待取餐', exact: true }).waitFor();
-    await responseAfter(page, (r) => r.url().includes('/meal-orders?'), () => row.getByRole('button', { name: '標記待取餐', exact: true }).click());
-    assert.deepEqual(state.writes.map((r) => r.body.status), ['preparing', 'ready_for_pickup']);
-    for (const id of ['C', 'D']) assert.equal(await page.locator('.meal-operation-order').filter({ hasText: `QUICK-${id}` }).getByRole('button', { name: '開始製作', exact: true }).count(), 0);
+    assert.equal(await page.locator('.meal-operation-order').getByRole('button', { name: /^(開始製作|標記待取餐)$/ }).count(), 0);
+    const portions = page.locator('.meal-operation-tasks').getByRole('button', { name: /今日便當份數/ });
+    await portions.getByText('9 份', { exact: true }).waitFor();
+    await portions.getByText('4 筆訂單', { exact: true }).waitFor();
+    assert.equal(await page.getByText('今日待取餐', { exact: true }).count(), 0);
+    await responseAfter(page, (r) => r.url().includes('work_queue=today_meals'), () => portions.click());
+    await page.getByText('目前待辦：今日便當份數', { exact: true }).waitFor();
     await page.locator('.reading-menu > summary').click();
     await page.getByRole('button', { name: '放大', exact: true }).click();
     await page.waitForFunction(() => getComputedStyle(document.documentElement).fontSize === '20px');

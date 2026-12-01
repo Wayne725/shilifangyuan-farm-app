@@ -6,6 +6,7 @@ from sqlalchemy.orm import selectinload
 
 from .admin_work_queues import today_uncollected_business_cash_order, unpaid_business_order, unpaid_standard_meal_order, uncollected_business_cash_order
 from .meal_schedules import TAIPEI
+from .order_summary import kitchen_order_condition
 from .models import (
     FulfillmentState, Invoice, InvoiceStatus, MealCancellationRequest, MealEvent,
     MealEventStatus, Order, OrderFulfillment, OrderItem, OutboxEvent, OutboxStatus,
@@ -20,6 +21,11 @@ def _date_start(value: date) -> datetime:
 
 def _pickup_at():
     return func.coalesce(OrderFulfillment.pickup_at, MealEvent.pickup_starts_at)
+
+
+def _summary_pickup_at():
+    # Same pickup date as the order summary, so today's portions match the kitchen sheet.
+    return func.coalesce(OrderFulfillment.pickup_at, OrderFulfillment.pickup_starts_at)
 
 
 def _work_conditions(now: datetime):
@@ -61,6 +67,10 @@ def _work_conditions(now: datetime):
             MealEvent.pickup_ends_at > now,
         ),
         "today_business_cash_uncollected": today_uncollected_business_cash_order(now),
+        "today_meals": and_(
+            _summary_pickup_at() >= _date_start(today), _summary_pickup_at() < _date_start(today + timedelta(days=1)),
+            kitchen_order_condition(),
+        ),
     }
 
 
@@ -120,4 +130,6 @@ async def meal_operations_summary(session: AsyncSession) -> MealOperationsSummar
     conditions = _work_conditions(now)
     columns = [func.coalesce(func.sum(case((condition, 1), else_=0)), 0).label(name) for name, condition in conditions.items()]
     counts = (await session.execute(_orders_query().with_only_columns(*columns, maintain_column_froms=True))).one()._mapping
-    return MealOperationsSummary(today=now.astimezone(TAIPEI).date(), **dict(counts))
+    today_orders = _orders_query().where(conditions["today_meals"]).with_only_columns(Order.id)
+    portions = await session.scalar(select(func.coalesce(func.sum(OrderItem.quantity), 0)).where(OrderItem.order_id.in_(today_orders)))
+    return MealOperationsSummary(today=now.astimezone(TAIPEI).date(), **dict(counts), today_meal_portions=portions)

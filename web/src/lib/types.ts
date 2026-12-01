@@ -687,6 +687,8 @@ export interface MealOperationsSummary {
   invoice_attention: number;
   today_pickup: number;
   today_business_cash_uncollected: number;
+  today_meals?: number;
+  today_meal_portions?: number;
 }
 
 export type LineReachStatus = "reachable" | "unconfirmed" | "not_friend" | "unlinked";
