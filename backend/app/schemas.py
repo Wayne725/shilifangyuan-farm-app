@@ -2136,7 +2136,7 @@ class MealOrderSearchFilters(BaseModel):
     search: str = Field(default="", max_length=100)
     date_from: Optional[date] = Field(default=None, ge=date(2, 1, 1), le=date(9998, 12, 31))
     date_to: Optional[date] = Field(default=None, ge=date(2, 1, 1), le=date(9998, 12, 31))
-    meal_period: Literal["all", "lunch", "dinner", "unspecified"] = "all"
+    meal_period: Literal["all", "lunch", "dinner", "unspecified", "business"] = "all"
     pickup_time: Optional[str] = Field(default=None, pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
     payment_status: Optional[PaymentStatus] = None
     fulfillment_status: Optional[FulfillmentState] = None

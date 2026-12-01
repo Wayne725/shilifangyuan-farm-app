@@ -84,6 +84,8 @@ async def search_meal_orders(session: AsyncSession, filters: MealOrderSearchFilt
         query = query.where(_pickup_at() < _date_start(filters.date_to + timedelta(days=1)))
     if filters.meal_period == "unspecified":
         query = query.where(MealEvent.meal_period.is_(None))
+    elif filters.meal_period == "business":
+        query = query.where(Order.meal_booking_type == "business")
     elif filters.meal_period != "all":
         query = query.where(MealEvent.meal_period == filters.meal_period)
     if filters.pickup_time:

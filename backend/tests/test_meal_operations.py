@@ -4,9 +4,9 @@ import pytest
 
 import app.meal_operations as operations
 from app.models import (
-    FulfillmentMethod, FulfillmentState, FulfillmentStatus, Invoice, InvoiceStatus,
+    FulfillmentMethod, FulfillmentState, FulfillmentStatus, Invoice, InvoiceBuyerType, InvoiceStatus,
     MealCancellationRequest, MealEvent, MealEventStatus, MembershipType, Order,
-    OrderFulfillment, OrderItem, OrderKind, OutboxEvent, OutboxStatus, PaymentStatus,
+    OrderFulfillment, OrderItem, OrderKind, OutboxEvent, OutboxStatus, PaymentMethod, PaymentStatus,
     Refund, RefundStatus, SalesChannel, TaxType,
 )
 from app.routers.meals import meals_router
@@ -183,6 +183,20 @@ async def test_taipei_date_and_clock_filters_use_selected_pickup_and_legacy_fall
     c.event.meal_period = None
     await c.session.commit()
     assert (await search(c, meal_period="unspecified"))["total"] == 5
+
+
+@pytest.mark.asyncio
+async def test_business_meal_period_filter_lists_only_business_bookings(operations_context):
+    c = operations_context
+    assert (await search(c, meal_period="business"))["total"] == 0
+    for label in ("ready", "future"):
+        order = c.orders[label]
+        order.payment_method, order.invoice_handling = PaymentMethod.ONLINE, "on_payment"
+        order.invoice_buyer_type, order.invoice_buyer_tax_id, order.invoice_buyer_name = InvoiceBuyerType.COMPANY, "12345678", "測試公司"
+        order.meal_booking_type = "business"
+    await c.session.commit()
+    assert ids(await search(c, meal_period="business")) == {c.orders["ready"].id, c.orders["future"].id}
+    assert ids(await search(c, meal_period="lunch")) == {c.orders["future"].id}
 
 
 @pytest.mark.parametrize("field,value,label", [("payment_status", "refund_pending", "future"), ("fulfillment_status", "ready_for_pickup", "ready"), ("invoice_status", "failed", "first"), ("review_status", "pending", "ready")])
