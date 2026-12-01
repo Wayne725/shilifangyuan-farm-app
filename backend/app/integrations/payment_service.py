@@ -1356,6 +1356,7 @@ class SQLAlchemyPaymentCallbackRepository:
     ) -> None:
         current = datetime.now(timezone.utc)
         payment_time = _provider_payment_time(payload) or current
+        deadline_time = _deadline_payment_time(attempt, payload)
         order = attempt.order
         await self._assign_provider_trade_no(attempt, payload)
         attempt.provider_response = dict(payload)
@@ -1608,6 +1609,7 @@ class SQLAlchemyPaymentCallbackRepository:
                     attempt,
                     payload,
                     current,
+                    deadline_time,
                 )
             ):
                 await release_attempt_reservations(self.session, attempt)
@@ -1642,7 +1644,7 @@ class SQLAlchemyPaymentCallbackRepository:
             )
             originally_in_window = (
                 reservation is not None
-                and payment_time <= _aware(attempt.expires_at)
+                and deadline_time <= _aware(attempt.expires_at)
             )
             from ..group_review import order_accepts_group_payment, order_matches_group_contract
             decision_accepts_payment = order_accepts_group_payment(order) and order_matches_group_contract(order, campaign) and (
@@ -1658,7 +1660,7 @@ class SQLAlchemyPaymentCallbackRepository:
                 <= campaign.supply_cap
                 and (
                     originally_in_window
-                    or payment_time < _aware(campaign.deadline)
+                    or deadline_time < _aware(campaign.deadline)
                 )
             )
             if (
@@ -1676,7 +1678,7 @@ class SQLAlchemyPaymentCallbackRepository:
                 and order.fulfillment_status != FulfillmentStatus.CANCELLED
                 and (
                     originally_in_window
-                    or payment_time < _aware(campaign.deadline)
+                    or deadline_time < _aware(campaign.deadline)
                 )
                 and campaign.paid_quantity + reservation.quantity
                 <= campaign.supply_cap
@@ -1739,7 +1741,7 @@ class SQLAlchemyPaymentCallbackRepository:
             if (
                 order.fulfillment_status == FulfillmentStatus.CANCELLED
                 or not await self._consume_regular_reservations(
-                attempt, payload, current
+                attempt, deadline_time
                 )
             ):
                 await release_attempt_reservations(self.session, attempt)
@@ -2219,15 +2221,15 @@ class SQLAlchemyPaymentCallbackRepository:
         attempt: PaymentAttempt,
         payload: Mapping[str, str],
         current: datetime,
+        payment_time: datetime,
     ) -> bool:
         order = attempt.order
         if order is None or order.meal_event is None:
             return False
-        payment_time = _provider_payment_time(payload) or current
         from ..business_meals import is_pickup_day_business_meal, business_payment_window
         if is_pickup_day_business_meal(order):
             window = business_payment_window(order)
-            if window is None or payment_time < window[0]:
+            if window is None or (_provider_payment_time(payload) or current) < window[0]:
                 return False
             # 已備餐會餐沿用訂單長保留；舊金流頁跨日實收留待發票查核，不自動退款。
             try:
@@ -2373,10 +2375,8 @@ class SQLAlchemyPaymentCallbackRepository:
     async def _consume_regular_reservations(
         self,
         attempt: PaymentAttempt,
-        payload: Mapping[str, str],
-        current: datetime,
+        payment_time: datetime,
     ) -> bool:
-        payment_time = _provider_payment_time(payload) or current
         if payment_time > _aware(attempt.expires_at):
             await release_attempt_reservations(self.session, attempt)
         products_to_reacquire = []
@@ -2475,3 +2475,12 @@ def _provider_payment_time(payload: Mapping[str, str]) -> Optional[datetime]:
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=ZoneInfo("Asia/Taipei"))
     return parsed.astimezone(timezone.utc)
+
+
+def _deadline_payment_time(attempt: PaymentAttempt, payload: Mapping[str, str]) -> datetime:
+    provider_time = _provider_payment_time(payload)
+    if provider_time is not None:
+        return provider_time
+    # 金流缺付款時間（LINE Pay transaction_time 為空）時，認列當下可能晚於實際付款；
+    # 使用者決定這類付款不算逾時，一律視為在付款嘗試建立時付款。
+    return _aware(attempt.created_at)
