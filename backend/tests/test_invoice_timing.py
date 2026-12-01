@@ -280,12 +280,13 @@ async def test_existing_standard_pickup_day_order_replays_without_changing_sched
     c = cash_context
     request_id = str(uuid4())
     order_id = await seed_scheduled_cash_order(c, request_id=request_id)
-    scheduled = (await c.session.get(Order, order_id)).invoice_issue_after
+    # Read the stored value both times; SQLite returns naive datetimes once the cached object is collected.
+    scheduled = (await c.session.get(Order, order_id, populate_existing=True)).invoice_issue_after
     response = await create_cash(c, invoice_handling="pickup_day", client_request_id=request_id)
     assert response.status_code == 201, response.text
     assert response.json()["id"] == order_id
     assert response.json()["invoice_handling"] == "pickup_day"
-    assert (await c.session.get(Order, order_id)).invoice_issue_after == scheduled
+    assert (await c.session.get(Order, order_id, populate_existing=True)).invoice_issue_after == scheduled
     assert await c.session.scalar(select(func.count(Order.id))) == 1
 
 
