@@ -1,0 +1,22 @@
+.admin-meal-order-info p { margin: 8px 0; }
+.admin-meal-order-lines {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: var(--paper-light);
+}
+.admin-meal-order-lines ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.admin-meal-order-lines li,
+.admin-meal-order-info .admin-meal-order-lines p {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+.admin-meal-order-info .admin-meal-order-lines p { padding-top: 8px; }
+.admin-meal-order-lines li span { display: grid; gap: 2px; min-width: 0; }
+.admin-meal-order-lines small { color: var(--ink-soft); font-size: 0.9375rem; overflow-wrap: anywhere; }
+.admin-meal-order-lines b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.admin-meal-order-info .admin-meal-order-total { margin-top: 8px; border-top: 1px solid var(--line); font-weight: 700; }
+.operation-title .meal-pickup-number { color: var(--moss-dark); font-weight: 700; font-variant-numeric: tabular-nums; }

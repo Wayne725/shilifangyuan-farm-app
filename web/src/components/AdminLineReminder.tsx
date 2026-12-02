@@ -18,7 +18,7 @@ export function AdminLineReminder({ item }: { item: MealAdminOrderItem }) {
   const client = useQueryClient();
   const send = useMutation({
     mutationFn: (kind: "payment_reminder" | "pickup_reminder") => apiFetch(`/v1/admin/meal-orders/${order.id}/line-reminders`, { method: "POST", body: JSON.stringify({ kind }) }),
-    onSettled: () => client.invalidateQueries({ queryKey: ["admin-meal-orders"] }),
+    onSettled: () => Promise.all([client.invalidateQueries({ queryKey: ["admin-meal-orders"] }), client.invalidateQueries({ queryKey: ["admin-orders"] })]),
   });
   if (order.meal_booking_type !== "business") return null;
   const open = !order.cancelled_at && order.fulfillment_status !== "picked_up";

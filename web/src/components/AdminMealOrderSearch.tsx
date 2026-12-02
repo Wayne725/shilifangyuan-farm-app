@@ -4,7 +4,6 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { apiFetch, formatDateTime, formatMoney } from "../lib/api";
-import { mealPaymentMethodLabel } from "../lib/business-meals";
 import { invoiceStatusLabel } from "../lib/labels";
 import { formatMealDateTime } from "../lib/meal-time";
 import type { MealAdminOrderItem, MealAdminOrderPage, MealOperationsSummary } from "../lib/types";
@@ -13,6 +12,7 @@ import { OrderStatusBadge } from "./OrderStatusBadge";
 import { AdminCancelOrder } from "./AdminCancelOrder";
 import { AdminCashPayment } from "./AdminCashPayment";
 import { AdminLineReminder } from "./AdminLineReminder";
+import { AdminMealOrderInfo } from "./AdminMealOrderInfo";
 import { DataState, LoadingLines } from "./Shared";
 import "./AdminMealFilters.css";
 import { displayOrderNumber } from "../lib/order-number";
@@ -116,22 +116,16 @@ function MealOperationOrder({ item }: { item: MealAdminOrderItem }) {
   const cancellation = order.cancellation_request?.status === "pending" && ["expired", "failed"].includes(order.payment_status)
     ? null : order.cancellation_request;
   return <article className={["meal-operation-order", orderToneClass(order)].filter(Boolean).join(" ")}>
-    <header><div><OrderToneTag order={order} />{order.pickup_number && <p className="meal-pickup-number">取餐號碼 {order.pickup_number}</p>}<h3 className="order-number">{displayOrderNumber(order.order_number)}</h3><p>{item.customer_name} · {item.customer_email} · {order.contact_phone || "未提供電話"}</p></div><strong>{formatMoney(order.amount_total)}</strong></header>
+    <header><div><OrderToneTag order={order} />{order.pickup_number && <p className="meal-pickup-number">取餐號碼 {order.pickup_number}</p>}<h3 className="order-number">{displayOrderNumber(order.order_number)}</h3><p>{item.customer_name} · {item.customer_email} · {order.contact_phone || "未提供電話"}</p>{order.meal_booking_type === "business" && <p>統一編號：{order.invoice_buyer_tax_id || "未提供"} · 公司名稱：{order.invoice_buyer_name || "未提供"}</p>}</div><strong>{formatMoney(order.amount_total)}</strong></header>
     <p><strong>預計取餐：{formatMealDateTime(order.pickup_at || order.pickup_start)}</strong>{!order.pickup_at && "（舊訂單未指定，顯示場次開始時間）"}</p>
-    <p>{order.meal_event_title} · {item.meal_period === "lunch" ? "午餐" : item.meal_period === "dinner" ? "晚餐" : "特殊場次"} · {order.venue_name}</p>
-    {order.pickup_address && <p>取餐地址：{order.pickup_address}</p>}
-    {order.kitchen_note && <p>餐點備註：{order.kitchen_note}</p>}
-    <p>餐具：{order.needs_utensils ? "需要餐具" : "不需要餐具"}</p>
-    <p>{order.items.map((meal) => `${meal.meal_name} × ${meal.quantity}`).join("、")}</p>
+    <AdminMealOrderInfo item={item} />
     <div className="operation-state"><OrderStatusBadge kind="payment" status={order.payment_status} label={order.payment_status === "expired" && !order.cancelled_at ? "付款逾期" : undefined} /><MealFulfillmentBadge order={order} /><OrderStatusBadge kind="invoice" status={order.invoice_status} /></div>
     {item.invoice_failure_hint && <p className="form-error invoice-failure-hint">{item.invoice_failure_hint}</p>}
     {cancellation && <p className="meal-order-review-status">{reviewLabels[cancellation.status]}{cancellation.status === "pending" && "，訂單尚未取消"}</p>}
-    <p>付款方式：{mealPaymentMethodLabel(order)}</p>
     <AdminLineReminder item={item} />
     <OrderQuantityAmendment order={order} />
     <AdminCancelOrder order={order} /><AdminCashPayment order={order} />
     <details><summary>{cancellation ? "查看餐點、發票與退單明細" : "查看餐點與發票明細"}</summary>
-      <ul>{order.items.map((meal, index) => <li key={`${meal.offering_id}-${index}`}>{meal.meal_name} × {meal.quantity} · {formatMoney(meal.subtotal)}{meal.selections.length > 0 && <span>（{meal.selections.map((selection) => `${selection.group_name}：${selection.option_name}`).join("、")}）</span>}</li>)}</ul>
       <InvoiceTaxSummary variant="card" items={order.items} memberTaxExempt={order.member_tax_exempt_snapshot} taxAmount={order.tax_amount} invoiceTax={order.invoice_tax} invoiceStatus={order.invoice_status} />
       {order.invoice_number && <p>發票號碼：{order.invoice_number}{order.invoice_date && ` · ${formatDateTime(order.invoice_date)}`}</p>}
       {cancellation && <div className="meal-cancellation-reason">{cancellation.reason && <p>退單原因：{cancellation.reason}</p>}<p>申請時間：{formatDateTime(cancellation.requested_at)}</p>{cancellation.review_reason && !cancellation.initiated_by_admin && <p>審核理由：{cancellation.review_reason}</p>}</div>}
