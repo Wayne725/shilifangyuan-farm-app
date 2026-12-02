@@ -114,7 +114,7 @@ export function reconcileMealDraft(draft: MealDraft, event: MealEvent, now = Dat
     const groups = clean(draft.selections[offering.id]);
     if (Object.keys(groups).length) next.selections[offering.id] = groups;
     const portions = draft.portionSelections?.[offering.id];
-    if (portions && quantity > 1 && (event.business_only || draft.mealBookingType === "business")) {
+    if (portions && quantity > 1) {
       (next.portionSelections ??= {})[offering.id] = Array.from({ length: quantity }, (_, index) => clean(portions[index] ?? groups));
     }
   }

@@ -72,6 +72,18 @@ test("會餐草稿重整保留訂餐方式，清空後回到一般且不保存�
   assert.equal(readMealDraft("lunch", browserStorage).mealBookingType, undefined);
 });
 
+test("一般餐點的每份分開選重整後保留，份數減到一份時改回整體選項", () => {
+  const browserStorage = storage();
+  const portions = selection({ portionSelections: { chicken: [{ main: ["vegetables"] }, { main: ["rice"] }] } });
+  writeMealDraft("lunch", portions, browserStorage);
+  const restored = reconcileMealDraft(readMealDraft("lunch", browserStorage), event(), NOW);
+  assert.equal(restored.mealBookingType, undefined);
+  assert.deepEqual(restored.portionSelections, { chicken: [{ main: ["vegetables"] }, { main: ["rice"] }] });
+  const single = reconcileMealDraft({ ...restored, quantities: { chicken: 1 } }, event(), NOW);
+  assert.equal(single.portionSelections, undefined);
+  assert.deepEqual(single.selections, { chicken: { main: ["rice"] } });
+});
+
 test("午晚餐及不同日期各自保存，清除一場不影響其他場次", () => {
   const browserStorage = storage();
   writeMealDraft("lunch", selection(), browserStorage);

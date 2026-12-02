@@ -485,6 +485,33 @@ test('手機尺寸的會餐可為同款兩份選不同主食並各自送單', as
   assert.deepEqual(state.posts[0].body.items.map(({ quantity, option_ids }) => [quantity, option_ids]), [[1, ['rice-0']], [1, ['rice-1']]]);
 });
 
+test('390px 一般餐點也可每份分開選，換主食與加購各自成行，相同的合併', async t => {
+  const teaMeal = { ...meal, option_groups: [...meal.option_groups, { id: 'drink', name: '飲品加購', min_selections: 0, max_selections: 1, is_active: true,
+    options: [{ id: 'tea', name: '檸檬茶', price_delta: 50, is_active: true }] }] };
+  const { page, state } = await fixture(t, { mealEvent: { ...event, offerings: [teaMeal] } });
+  await page.goto(`${base}/meals/${event.id}?pickup_at=2030-01-02T11%3A30`);
+  assert.equal(await page.getByRole('radio', { name: '一般餐點', exact: true }).isChecked(), true);
+  const increase = page.getByRole('button', { name: '增加合成便當', exact: true });
+  await increase.click();
+  assert.equal(await page.getByRole('checkbox', { name: '每份分開選' }).count(), 0, '只有一份時不需要分開選');
+  await increase.click();
+  await increase.click();
+  await increase.click();
+  await page.getByRole('checkbox', { name: '每份分開選' }).check();
+  for (const [index, rice, drink] of [[1, 'rice-1', ''], [2, 'rice-0', ''], [3, 'rice-0', 'tea'], [4, 'rice-0', '']]) {
+    await page.getByRole('combobox', { name: `合成便當 第 ${index} 份 主食`, exact: true }).selectOption(rice);
+    if (drink) await page.getByRole('combobox', { name: `合成便當 第 ${index} 份 飲品加購`, exact: true }).selectOption(drink);
+  }
+  await page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/quote')
+    && response.request().postDataJSON().items.length === 3);
+  const lines = state.quotes.at(-1).items.map(({ quantity, option_ids }) => [quantity, option_ids]);
+  assert.deepEqual(lines, [[1, ['rice-1']], [2, ['rice-0']], [1, ['rice-0', 'tea']]]);
+  assert.equal(state.quotes.at(-1).meal_booking_type, undefined);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+  assert.deepEqual(state.errors, []);
+  assert.deepEqual(state.unknown, []);
+});
+
 test('390px 新規則線上會餐在我的訂單用一般付款按鈕，不顯示取餐日付款說明', async t => {
   const storedOrder = order({ invoice_handling: 'on_payment', payment_opens_at: null, payment_closes_at: null, available_actions: ['pay'] });
   const { page, state } = await fixture(t, { storedOrder });
