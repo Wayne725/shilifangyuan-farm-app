@@ -498,12 +498,14 @@ test('390px 一般餐點也可每份分開選，換主食與加購各自成行�
   await increase.click();
   await increase.click();
   await page.getByRole('checkbox', { name: '每份分開選' }).check();
+  const quoted = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/quote')
+    && response.request().postDataJSON().items.length === 3);
   for (const [index, rice, drink] of [[1, 'rice-1', ''], [2, 'rice-0', ''], [3, 'rice-0', 'tea'], [4, 'rice-0', '']]) {
     await page.getByRole('combobox', { name: `合成便當 第 ${index} 份 主食`, exact: true }).selectOption(rice);
     if (drink) await page.getByRole('combobox', { name: `合成便當 第 ${index} 份 飲品加購`, exact: true }).selectOption(drink);
+    else assert.equal(await page.getByRole('combobox', { name: `合成便當 第 ${index} 份 飲品加購`, exact: true }).locator('option:checked').innerText(), '不選擇');
   }
-  await page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/quote')
-    && response.request().postDataJSON().items.length === 3);
+  await quoted;
   const lines = state.quotes.at(-1).items.map(({ quantity, option_ids }) => [quantity, option_ids]);
   assert.deepEqual(lines, [[1, ['rice-1']], [2, ['rice-0']], [1, ['rice-0', 'tea']]]);
   assert.equal(state.quotes.at(-1).meal_booking_type, undefined);

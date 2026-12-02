@@ -517,7 +517,7 @@ function MealEventOrder({ eventId, initialPickupAt }: { eventId: string; initial
                             return <div className="field" key={group.id}><span>{group.name}{group.min_selections > 0 && `（${selectionRule(group)}）`}</span>
                               {group.max_selections === 1 ? <select aria-label={`${offering.meal_name} 第 ${index + 1} 份 ${group.name}`} value={selected[0] || ""}
                                 onChange={event => changeOption(offering.id, group, event.target.value, index, true)}>
-                                <option value="">請選擇</option>
+                                <option value="">{group.min_selections > 0 ? "請選擇" : "不選擇"}</option>
                                 {choices.map(option => <option key={option.id} value={option.id}>{option.name}{option.price_delta !== 0 && `（${option.price_delta > 0 ? "+" : "−"}${formatMoney(Math.abs(option.price_delta))}）`}</option>)}
                               </select> : <div className="meal-option-list">
                                 {choices.map(option => <button className={selected.includes(option.id) ? "selected" : ""} key={option.id}
