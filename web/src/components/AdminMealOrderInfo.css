@@ -21,3 +21,5 @@
 .admin-meal-order-info .admin-meal-order-total { margin-top: 8px; border-top: 1px solid var(--line); font-weight: 700; }
 .operation-title .meal-pickup-number { color: var(--moss-dark); font-weight: 700; font-variant-numeric: tabular-nums; }
 .admin-meal-order-addon strong { color: var(--moss-dark); }
+.admin-meal-order-lines li.admin-meal-order-addon { padding-left: 1em; }
+.admin-meal-order-lines .admin-meal-order-addon-total { margin: 8px 0 0; color: var(--moss-dark); font-weight: 700; }

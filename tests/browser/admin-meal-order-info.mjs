@@ -115,20 +115,24 @@ for (const width of [390, 1280]) {
   });
 }
 
-test('390px 加購獨立一行並加總數量，兩頁金額都對得上合計', async t => {
+test('390px 加購掛在該份便當下並列總數，兩頁金額都對得上合計', async t => {
   const tea = { group_name: '飲品加購', option_name: '經典檸檬茶冷泡瓶', price_delta: 50 };
+  const leg = (id, staple, delta, extra = []) => ({ order_item_id: id, offering_id: 'leg', meal_id: 'leg', meal_name: '能量腿', quantity: 1, base_price: 130, option_price: delta + extra.reduce((sum, item) => sum + item.price_delta, 0), unit_price: 130 + delta + extra.reduce((sum, item) => sum + item.price_delta, 0), subtotal: 130 + delta + extra.reduce((sum, item) => sum + item.price_delta, 0), tax_type: 'taxable', selections: [{ group_name: '主食選擇', option_name: staple, price_delta: delta }, ...extra] });
   const { page, state } = await fixture(t, 390, [
-    { order_item_id: 'leg', offering_id: 'leg', meal_id: 'leg', meal_name: '能量腿', quantity: 21, base_price: 130, option_price: 50, unit_price: 180, subtotal: 3780, tax_type: 'taxable', selections: [{ group_name: '主食選擇', option_name: '壽司卷', price_delta: 0 }, tea] },
+    leg('purple', '紫米飯', 10),
+    leg('sushi', '壽司卷', 0),
+    leg('sushi-tea', '壽司卷', 0, [tea]),
     { order_item_id: 'beef', offering_id: 'beef', meal_id: 'beef', meal_name: '逆襲牛', quantity: 2, base_price: 120, option_price: 60, unit_price: 180, subtotal: 360, tax_type: 'taxable', selections: [{ group_name: '主食選擇', option_name: '紫米飯換壽司卷', price_delta: 10 }, tea] },
   ]);
   for (const [path, selector] of [['/admin?section=orders', '.operations-list > article'], ['/admin/meals?tab=orders', '.meal-operation-order']]) {
     await page.goto(`${base}${path}`);
     const lines = page.locator(selector).first().getByRole('region', { name: '餐點金額明細' });
-    await lines.locator('.admin-meal-order-addon').waitFor();
-    assert.deepEqual(await lines.locator('li strong').allTextContents(), ['能量腿 × 21', '逆襲牛 × 2', '加購｜經典檸檬茶冷泡瓶 × 23'], path);
-    assert.deepEqual(await lines.locator('li small').allTextContents(), ['每份 $130 · 主食選擇：壽司卷', '每份 $120 · 主食選擇：紫米飯換壽司卷 +$10 ＝ $130', '每份 $50'], path);
-    assert.deepEqual(await lines.locator('li b').allTextContents(), ['$2,730', '$260', '$1,150'], path);
-    assert.equal((await lines.locator('.admin-meal-order-total').innerText()).replace(/\s+/g, ' '), '合計 $4,140');
+    await lines.locator('.admin-meal-order-addon').first().waitFor();
+    assert.deepEqual(await lines.locator('li strong').allTextContents(), ['能量腿 × 1', '能量腿 × 1', '能量腿 × 1', '＋加購 經典檸檬茶冷泡瓶 × 1', '逆襲牛 × 2', '＋加購 經典檸檬茶冷泡瓶 × 2'], path);
+    assert.deepEqual(await lines.locator('li small').allTextContents(), ['每份 $130 · 主食選擇：紫米飯 +$10 ＝ $140', '每份 $130 · 主食選擇：壽司卷', '每份 $130 · 主食選擇：壽司卷', '每份 $50', '每份 $120 · 主食選擇：紫米飯換壽司卷 +$10 ＝ $130', '每份 $50'], path);
+    assert.deepEqual(await lines.locator('li b').allTextContents(), ['$140', '$130', '$130', '$50', '$260', '$100'], path);
+    assert.deepEqual(await lines.locator('.admin-meal-order-addon-total').allTextContents(), ['加購總數：經典檸檬茶冷泡瓶 × 3'], path);
+    assert.equal((await lines.locator('.admin-meal-order-total').innerText()).replace(/\s+/g, ' '), '合計 $810');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
   }
   assert.deepEqual(state.errors, []);
