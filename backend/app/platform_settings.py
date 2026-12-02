@@ -37,6 +37,7 @@ class PlatformSettings(BaseModel):
     kitchen_sound: bool = False
     business_meal_cash_payment: bool = True
     business_meal_online_payment: bool = False
+    meals_business_only: bool = False
     public_information: PublicInformation = Field(default_factory=PublicInformation)
     meal_order_notice: MealOrderNotice = Field(default_factory=MealOrderNotice)
 

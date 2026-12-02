@@ -15,7 +15,7 @@ export function AdminSettingsPage() {
   const { user, openLogin } = useAuth();
   const isAdmin = user?.user_role === "admin";
   const access = useAdminPanelAccess(privateQueryKeys);
-  const { settings, draft, edit, save, busy, canSave, changed, conflict, versionReady, reload, submit } = useAdminPlatformSettings(access, isAdmin, "管理員更新平台設定");
+  const { settings, savedResult, draft, edit, save, busy, canSave, changed, conflict, versionReady, reload, submit } = useAdminPlatformSettings(access, isAdmin, "管理員更新平台設定");
 
   if (!isAdmin) return <section className="admin-gate"><h1>平台設定</h1>{!user && <button className="button button-primary" type="button" onClick={openLogin}>管理員登入</button>}</section>;
   if (access.denied) return <section className="admin-gate"><h1>平台設定</h1><p role="alert">管理權限已失效或已變更，請重新驗證後再操作。</p><button className="button button-system" type="button" onClick={() => window.location.reload()}>重新驗證管理權限</button></section>;
@@ -57,6 +57,10 @@ export function AdminSettingsPage() {
             <label className="check-field"><input type="checkbox" checked={draft.business_meal_cash_payment} onChange={event => edit({ business_meal_cash_payment: event.target.checked })} />接受現金付款</label>
             <label className="check-field"><input type="checkbox" checked={draft.business_meal_online_payment} onChange={event => edit({ business_meal_online_payment: event.target.checked })} />接受線上付款</label>
             {!draft.business_meal_cash_payment && !draft.business_meal_online_payment && <p className="form-error" role="alert">會餐至少要開放一種付款方式</p>}
+            <h3>只開放會餐</h3>
+            <p>打開後，之後產生的場次都只開放會餐；已排好、還沒有訂單的未來場次也會一起改。已有訂單的場次維持原樣，可到場次編輯個別調整。關閉後，排程場次恢復原本規則（平日一般餐點、週末依排程設定）。</p>
+            <label className="check-field"><input type="checkbox" checked={draft.meals_business_only} onChange={event => edit({ meals_business_only: event.target.checked })} />所有場次只開放會餐</label>
+            {savedResult?.business_meals_only_events && <p role="status">已更新 {savedResult.business_meals_only_events.updated} 個場次{savedResult.business_meals_only_events.held_for_orders > 0 ? `，${savedResult.business_meals_only_events.held_for_orders} 個場次已有訂單未變更` : ""}。</p>}
           </section>
           <PublicInformationFields value={draft.public_information} onChange={value => edit({ public_information: value })} />
           <section className="admin-settings-section">

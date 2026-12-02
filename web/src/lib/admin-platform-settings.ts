@@ -16,6 +16,7 @@ interface SettingsFields {
   kitchen_sound: boolean;
   business_meal_cash_payment: boolean;
   business_meal_online_payment: boolean;
+  meals_business_only: boolean;
   public_information: PublicInformation;
   meal_order_notice: MealOrderNoticeSettings;
 }
@@ -28,6 +29,7 @@ export interface MealOrderNoticeSettings {
 
 type PlatformSettings = StorefrontStatus & SettingsFields & {
   version?: number;
+  business_meals_only_events?: { updated: number; held_for_orders: number };
   invoice_provider?: string;
 };
 
@@ -44,6 +46,7 @@ const defaults: SettingsFields = {
   kitchen_sound: false,
   business_meal_cash_payment: true,
   business_meal_online_payment: false,
+  meals_business_only: false,
   public_information: emptyPublicInformation,
   meal_order_notice: { enabled: false, title: "訂購須知", message: "" },
 };
@@ -60,6 +63,7 @@ function fieldsFrom(value?: PlatformSettings): SettingsFields {
     kitchen_sound: value?.kitchen_sound ?? defaults.kitchen_sound,
     business_meal_cash_payment: value?.business_meal_cash_payment ?? defaults.business_meal_cash_payment,
     business_meal_online_payment: value?.business_meal_online_payment ?? defaults.business_meal_online_payment,
+    meals_business_only: value?.meals_business_only ?? defaults.meals_business_only,
     public_information: value?.public_information ?? defaults.public_information,
     meal_order_notice: value?.meal_order_notice ?? defaults.meal_order_notice,
   };
@@ -122,5 +126,5 @@ export function useAdminPlatformSettings(access: AdminPanelAccess, enabled: bool
     if (canSave && version !== undefined && !access.isDenied()) save.mutate({ fields: draft, version });
   }
 
-  return { settings, draft, edit, save, busy, canSave, changed, conflict, versionReady, reload, submit };
+  return { settings, savedResult: save.data, draft, edit, save, busy, canSave, changed, conflict, versionReady, reload, submit };
 }
