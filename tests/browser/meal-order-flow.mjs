@@ -790,6 +790,9 @@ test('便當管理者可依場次查看所選取餐時間，僅展開時查詢�
   assert.match(await orders.innerText(), /預計取餐：.*9\/17.*12:05/);
   assert.match(await orders.innerText(), /隔離買家.*buyer@example.test.*0912345678/);
   await orders.getByText('餐點備註：測試館 2 樓 203 教室', { exact: true }).waitFor();
+  const lines = orders.getByRole('article').filter({ has: page.getByRole('heading', { name: orderNumber, exact: true }) }).getByRole('region', { name: '餐點金額明細' });
+  assert.deepEqual(await lines.locator('li small').allTextContents(), ['每份 $120']);
+  assert.equal((await lines.locator('.admin-meal-order-total').innerText()).replace(/\s+/g, ' '), '合計 $120');
   assert.equal(state.adminPickupOrderReads, 1);
   await captureMealScreenshot(page, 'meal-roster-contacts-mobile.png');
   assert.deepEqual(state.writes, []);

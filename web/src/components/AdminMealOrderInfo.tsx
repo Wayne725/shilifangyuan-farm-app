@@ -15,7 +15,7 @@ export function AdminMealOrderInfo({ item }: { item: MealAdminOrderItem }) {
   </div>;
 }
 
-function MealOrderLines({ order }: { order: MealOrder }) {
+export function MealOrderLines({ order }: { order: MealOrder }) {
   return <section className="admin-meal-order-lines" aria-label="餐點金額明細">
     <ul>{order.items.map((meal, index) => <li key={meal.order_item_id || `${meal.offering_id}-${index}`}>
       <span><strong>{meal.meal_name} × {meal.quantity}</strong><small>{mealPriceDetail(meal)}</small></span>

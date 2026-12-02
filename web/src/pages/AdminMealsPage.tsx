@@ -20,6 +20,7 @@ import { DeleteRecordAction } from "../components/DeleteRecordAction";
 import { MealImageEditor } from "../components/MealImageEditor";
 import { DataState, LoadingLines } from "../components/Shared";
 import { InvoiceTaxSummary } from "../components/InvoiceTaxSummary";
+import { MealOrderLines } from "../components/AdminMealOrderInfo";
 import { useAuth } from "../context/AuthContext";
 import { ApiError, apiFetch, formatMoney } from "../lib/api";
 import { mealPaymentMethodLabel } from "../lib/business-meals";
@@ -690,7 +691,7 @@ function EventPickupOrders({ eventId }: { eventId: string }) {
         <p>取餐點：{order.venue_name}{order.pickup_address && ` · ${order.pickup_address}`}</p>
         {order.kitchen_note && <p>餐點備註：{order.kitchen_note}</p>}
         <p>餐具：{order.needs_utensils ? "需要餐具" : "不需要餐具"}</p>
-        <p>{order.items.map((item) => `${item.meal_name} × ${item.quantity}`).join("、")}</p>
+        <MealOrderLines order={order} />
         <InvoiceTaxSummary variant="card" items={order.items} memberTaxExempt={order.member_tax_exempt_snapshot} taxAmount={order.tax_amount} invoiceTax={order.invoice_tax} invoiceStatus={order.invoice_status} />
         <p>{({ paid: "已付款", pending: "待付款", refunded: "已退款", refund_pending: "退款中", late_paid_refund_required: "付款晚到，退款處理中", expired: "付款逾期", failed: "付款失敗" } as Record<string, string>)[order.payment_status] || order.payment_status} · {order.cancelled_at ? "已取消" : Date.parse(order.pickup_end) <= Date.now() ? "取餐時段已結束" : "供餐中"}</p>
       </article>)}</div>
