@@ -34,6 +34,7 @@ from ..order_numbers import allocate_order_number, customer_order_reference, mak
 from ..order_history import OrderHistoryQuery, read_order_history
 from ..printing import enqueue_order_print, stop_cancelled_order_prints
 from ..printer_worker import wake_printer
+from .. import platform_settings as platform_rules
 from ..platform_settings import require_accepting_orders
 from ..pickup_locations import checkout_pickup_location, pickup_location_allowed, selectable_pickup_location_ids
 from ..domain import (
@@ -847,6 +848,8 @@ async def quote_meal_order(
     business = body.meal_booking_type == "business"
     if event.business_only and not business:
         raise HTTPException(422, "此場次僅開放會餐")
+    if business and not await platform_rules.business_meal_payment_allowed(session, cash=body.payment_method == PaymentMethod.CASH_ON_PICKUP):
+        raise HTTPException(422, "會餐目前不接受取餐時現金付款" if body.payment_method == PaymentMethod.CASH_ON_PICKUP else "會餐目前僅接受取餐時現金付款")
     if body.payment_method == PaymentMethod.CASH_ON_PICKUP and not business and (same_day or not event.allow_cash_payment):
         raise HTTPException(status_code=422, detail="此場次未開放現場付款")
     pickup_location = None

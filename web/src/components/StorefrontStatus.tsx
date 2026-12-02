@@ -10,6 +10,8 @@ export interface StorefrontStatus {
   delivery_phone?: string;
   public_information?: PublicInformation | null;
   meal_order_notice?: { title: string; message: string } | null;
+  business_meal_cash_payment?: boolean;
+  business_meal_online_payment?: boolean;
   sales_scope?: "all" | "meals_only" | "pickup";
   regular_orders_enabled?: boolean;
   group_orders_enabled?: boolean;

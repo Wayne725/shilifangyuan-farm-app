@@ -51,6 +51,13 @@ export function AdminSettingsPage() {
             <label className="field"><span>標題</span><input required maxLength={40} value={draft.meal_order_notice.title} onChange={event => edit({ meal_order_notice: { ...draft.meal_order_notice, title: event.target.value } })} /></label>
             <label className="field"><span>補充說明<OptionalMark /></span><textarea rows={4} maxLength={1000} placeholder="例如：本週新品八折" value={draft.meal_order_notice.message} onChange={event => edit({ meal_order_notice: { ...draft.meal_order_notice, message: event.target.value } })} /></label>
           </section>
+          <section className="admin-settings-section">
+            <p className="eyebrow">BUSINESS MEAL / 會餐付款</p><h2>會餐付款方式</h2>
+            <p>現金付款：取餐時付現，由合作社現場開紙本統編發票。線上付款：下單後付款，付款完成即開電子統編發票。兩種都勾時由顧客自選，至少要勾一種。</p>
+            <label className="check-field"><input type="checkbox" checked={draft.business_meal_cash_payment} onChange={event => edit({ business_meal_cash_payment: event.target.checked })} />接受現金付款</label>
+            <label className="check-field"><input type="checkbox" checked={draft.business_meal_online_payment} onChange={event => edit({ business_meal_online_payment: event.target.checked })} />接受線上付款</label>
+            {!draft.business_meal_cash_payment && !draft.business_meal_online_payment && <p className="form-error" role="alert">會餐至少要開放一種付款方式</p>}
+          </section>
           <PublicInformationFields value={draft.public_information} onChange={value => edit({ public_information: value })} />
           <section className="admin-settings-section">
             <p className="eyebrow">INVOICE / 電子發票</p><h2>發票設定</h2>
