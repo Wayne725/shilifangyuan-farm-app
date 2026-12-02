@@ -20,3 +20,4 @@
 .admin-meal-order-lines b { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .admin-meal-order-info .admin-meal-order-total { margin-top: 8px; border-top: 1px solid var(--line); font-weight: 700; }
 .operation-title .meal-pickup-number { color: var(--moss-dark); font-weight: 700; font-variant-numeric: tabular-nums; }
+.admin-meal-order-addon strong { color: var(--moss-dark); }

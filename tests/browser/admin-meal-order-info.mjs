@@ -35,7 +35,15 @@ const adminOrder = {
   meal: mealItem,
 };
 
-async function fixture(t, width) {
+function payloads(items) {
+  if (!items) return { meal: mealItem, admin: adminOrder };
+  const amount_total = items.reduce((sum, item) => sum + item.subtotal, 0);
+  const meal = { ...mealItem, order: { ...mealOrder, items, amount_total } };
+  return { meal, admin: { ...adminOrder, amount_total, items: items.map(item => ({ id: item.order_item_id, product_name: item.meal_name, unit_label: '份', quantity: item.quantity, unit_price: item.unit_price, subtotal: item.subtotal, tax_type: 'taxable' })), meal } };
+}
+
+async function fixture(t, width, items) {
+  const data = payloads(items);
   const browser = await engine.launch({ headless: true, ...(engine === chromium ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}) });
   t.after(() => browser.close());
   const context = await browser.newContext({ viewport: { width, height: 900 }, timezoneId: 'Asia/Taipei', serviceWorkers: 'block' });
@@ -58,8 +66,8 @@ async function fixture(t, width) {
       if (path === '/v1/admin/printers/jobs') return route.fulfill({ json: { items: [], total: 0 } });
       if (path === '/v1/admin/meal-cancellation-summary') return route.fulfill({ json: { requests: 0, orders: 0, pending: 0, approved: 0, rejected: 0, pending_amount: 0, approved_amount: 0, refund_pending: 0, refunded: 0, refund_failed: 0 } });
       if (path === '/v1/admin/meal-operations-summary') return route.fulfill({ json: { today: '2030-01-02', pending_cancellation: 0, refund_attention: 0, invoice_attention: 0, today_pickup: 0, today_meals: 1, today_meal_portions: 3 } });
-      if (path === '/v1/admin/meal-orders') return route.fulfill({ json: { items: [mealItem], total: 1, limit: 20, offset: 0 } });
-      if (path === '/v1/admin/order-search') return route.fulfill({ json: { items: [adminOrder], total: 1, limit: 12, offset: 0 } });
+      if (path === '/v1/admin/meal-orders') return route.fulfill({ json: { items: [data.meal], total: 1, limit: 20, offset: 0 } });
+      if (path === '/v1/admin/order-search') return route.fulfill({ json: { items: [data.admin], total: 1, limit: 12, offset: 0 } });
     }
     state.unknown.push(`${request.method()} ${path}`);
     return route.fulfill({ status: 404, json: { detail: '未定義的隔離 API' } });
@@ -106,3 +114,23 @@ for (const width of [390, 1280]) {
     assert.deepEqual(state.unknown, []);
   });
 }
+
+test('390px 加購獨立一行並加總數量，兩頁金額都對得上合計', async t => {
+  const tea = { group_name: '飲品加購', option_name: '經典檸檬茶冷泡瓶', price_delta: 50 };
+  const { page, state } = await fixture(t, 390, [
+    { order_item_id: 'leg', offering_id: 'leg', meal_id: 'leg', meal_name: '能量腿', quantity: 21, base_price: 130, option_price: 50, unit_price: 180, subtotal: 3780, tax_type: 'taxable', selections: [{ group_name: '主食選擇', option_name: '壽司卷', price_delta: 0 }, tea] },
+    { order_item_id: 'beef', offering_id: 'beef', meal_id: 'beef', meal_name: '逆襲牛', quantity: 2, base_price: 120, option_price: 60, unit_price: 180, subtotal: 360, tax_type: 'taxable', selections: [{ group_name: '主食選擇', option_name: '紫米飯換壽司卷', price_delta: 10 }, tea] },
+  ]);
+  for (const [path, selector] of [['/admin?section=orders', '.operations-list > article'], ['/admin/meals?tab=orders', '.meal-operation-order']]) {
+    await page.goto(`${base}${path}`);
+    const lines = page.locator(selector).first().getByRole('region', { name: '餐點金額明細' });
+    await lines.locator('.admin-meal-order-addon').waitFor();
+    assert.deepEqual(await lines.locator('li strong').allTextContents(), ['能量腿 × 21', '逆襲牛 × 2', '加購｜經典檸檬茶冷泡瓶 × 23'], path);
+    assert.deepEqual(await lines.locator('li small').allTextContents(), ['每份 $130 · 主食選擇：壽司卷', '每份 $120 · 主食選擇：紫米飯換壽司卷 +$10 ＝ $130', '每份 $50'], path);
+    assert.deepEqual(await lines.locator('li b').allTextContents(), ['$2,730', '$260', '$1,150'], path);
+    assert.equal((await lines.locator('.admin-meal-order-total').innerText()).replace(/\s+/g, ' '), '合計 $4,140');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+  }
+  assert.deepEqual(state.errors, []);
+  assert.deepEqual(state.unknown, []);
+});

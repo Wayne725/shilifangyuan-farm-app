@@ -63,6 +63,14 @@ def taller_tags(value: object, tags: tuple[str, ...]) -> tuple[str, ...]:
     return (*align, "L", *(tag for tag in tags if tag not in {"C", "RIGHT"}))
 
 
+ADDON_GROUP_KEYWORD = "加購"
+
+
+def addon_option_name(option: str) -> str | None:
+    group, separator, name = option.partition("：")
+    return name if separator and ADDON_GROUP_KEYWORD in group else None
+
+
 def format_receipt(snapshot: dict, *, width: int = 32) -> str:
     titles = {"order": "便當訂餐單", "cancellation": "取消通知", "amendment": "數量修訂單", "reference": "訂單紀錄單"}
     lines: list[str] = []
@@ -124,12 +132,19 @@ def format_receipt(snapshot: dict, *, width: int = 32) -> str:
         if snapshot.get("cancellation_reason", "") and snapshot["cancellation_reason"].strip():
             add(f"取消原因：{snapshot['cancellation_reason']}", "BOLD")
     add("-" * width)
+    addons: dict[str, int] = {}
     for item in snapshot["items"]:
         add(f"{item['quantity']} × {item['name']}", "L", "BOLD")
         for option in item.get("options", []):
-            add(f"  {option}")
+            if addon := addon_option_name(option):
+                addons[addon] = addons.get(addon, 0) + item["quantity"]
+                add(f"  ＋加購 {addon} × {item['quantity']}", "L", "BOLD")
+            else:
+                add(f"  {option}")
         add(f"單價 ${item['unit_price']}　小計 ${item['subtotal']}", "RIGHT")
     add(f"共 {sum(item['quantity'] for item in snapshot['items'])} 份", "RIGHT")
+    for addon, quantity in addons.items():
+        add(f"加購 {addon} 共 {quantity} 份", "RIGHT", "BOLD")
     items_total = sum(item['subtotal'] for item in snapshot['items'])
     if items_total != snapshot['amount_total']:
         add(f"餐點小計：NT${items_total}", "RIGHT")

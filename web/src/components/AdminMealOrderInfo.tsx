@@ -15,18 +15,41 @@ export function AdminMealOrderInfo({ item }: { item: MealAdminOrderItem }) {
   </div>;
 }
 
+type MealLine = MealOrder["items"][number];
+type MealSelection = MealLine["selections"][number];
+
+const ADDON_GROUP_KEYWORD = "加購";
+const isAddon = (selection: MealSelection) => selection.group_name.includes(ADDON_GROUP_KEYWORD);
+const addonPrice = (meal: MealLine) => meal.selections.filter(isAddon).reduce((sum, selection) => sum + selection.price_delta, 0);
+
 export function MealOrderLines({ order }: { order: MealOrder }) {
+  const addons = new Map<string, { name: string; price: number; quantity: number }>();
+  for (const meal of order.items) {
+    for (const selection of meal.selections.filter(isAddon)) {
+      const key = `${selection.option_name}|${selection.price_delta}`;
+      const addon = addons.get(key) ?? { name: selection.option_name, price: selection.price_delta, quantity: 0 };
+      addon.quantity += meal.quantity;
+      addons.set(key, addon);
+    }
+  }
   return <section className="admin-meal-order-lines" aria-label="餐點金額明細">
-    <ul>{order.items.map((meal, index) => <li key={meal.order_item_id || `${meal.offering_id}-${index}`}>
-      <span><strong>{meal.meal_name} × {meal.quantity}</strong><small>{mealPriceDetail(meal)}</small></span>
-      <b>{formatMoney(meal.subtotal)}</b>
-    </li>)}</ul>
+    <ul>
+      {order.items.map((meal, index) => <li key={meal.order_item_id || `${meal.offering_id}-${index}`}>
+        <span><strong>{meal.meal_name} × {meal.quantity}</strong><small>{mealPriceDetail(meal)}</small></span>
+        <b>{formatMoney(meal.subtotal - addonPrice(meal) * meal.quantity)}</b>
+      </li>)}
+      {[...addons.entries()].map(([key, addon]) => <li key={key} className="admin-meal-order-addon">
+        <span><strong>加購｜{addon.name} × {addon.quantity}</strong><small>每份 {formatMoney(addon.price)}</small></span>
+        <b>{formatMoney(addon.price * addon.quantity)}</b>
+      </li>)}
+    </ul>
     {order.promotion && <p>{order.promotion.name} 折抵 <b>−{formatMoney(order.promotion.discount)}</b></p>}
     <p className="admin-meal-order-total">合計 <b>{formatMoney(order.amount_total)}</b></p>
   </section>;
 }
 
-function mealPriceDetail(meal: MealOrder["items"][number]) {
-  const options = meal.selections.map((selection) => `${selection.group_name}：${selection.option_name}${selection.price_delta ? ` ${selection.price_delta > 0 ? "+" : "−"}${formatMoney(Math.abs(selection.price_delta))}` : ""}`);
-  return [`每份 ${formatMoney(meal.base_price)}`, ...options].join(" · ") + (meal.option_price ? ` ＝ ${formatMoney(meal.unit_price)}` : "");
+function mealPriceDetail(meal: MealLine) {
+  const options = meal.selections.filter((selection) => !isAddon(selection)).map((selection) => `${selection.group_name}：${selection.option_name}${selection.price_delta ? ` ${selection.price_delta > 0 ? "+" : "−"}${formatMoney(Math.abs(selection.price_delta))}` : ""}`);
+  const optionPrice = meal.option_price - addonPrice(meal);
+  return [`每份 ${formatMoney(meal.base_price)}`, ...options].join(" · ") + (optionPrice ? ` ＝ ${formatMoney(meal.unit_price - addonPrice(meal))}` : "");
 }
