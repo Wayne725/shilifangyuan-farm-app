@@ -6,7 +6,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .models import AdminAudit, Meal, MealEvent, MealEventOffering, MealEventStatus, MealScheduleTemplate, Order
-from .meal_booking import MEAL_ORDER_CUTOFF, TAIPEI, _aware, meal_schedule_has_pickup_slots, meal_service_date, workday_booking_window
+from .meal_booking import (
+    MEAL_ORDER_CUTOFF, TAIPEI, _aware, meal_pickup_slots, meal_schedule_has_pickup_slots, meal_service_date, workday_booking_window,
+)
+from .platform_settings import platform_settings
 from .workday_calendar import CalendarUnavailable, is_weekend_catering_day, is_workday
 
 
@@ -88,6 +91,7 @@ async def generate_scheduled_meal_events(
         .with_for_update(skip_locked=template_id is None and template_ids is None)
     ))
     created_ids: list[str] = []
+    all_business = (await platform_settings(session)).meals_business_only if templates else False
     for template in templates:
         pickup_start_time = time.fromisoformat(template.pickup_start_time)
         pickup_end_time = time.fromisoformat(template.pickup_end_time)
@@ -121,7 +125,7 @@ async def generate_scheduled_meal_events(
             try:
                 weekend = (weekend_enabled.get(service_date.weekday(), False) or service_date.weekday() in weekend_regular) \
                     and is_weekend_catering_day(service_date)
-                business_only = weekend and service_date.weekday() not in weekend_regular
+                business_only = all_business or (weekend and service_date.weekday() not in weekend_regular)
                 workday = is_workday(service_date)
             except CalendarUnavailable:
                 report["calendar_unavailable"] += 1
@@ -258,3 +262,71 @@ async def apply_schedule_weekend_access(
         ))
         changed += 1
     return changed
+
+
+BUSINESS_MEALS_ONLY_ACTION = "meal_event.business_meals_only_update"
+
+
+async def apply_business_meals_only(session: AsyncSession, enabled: bool, actor_id: str, now: datetime) -> dict[str, int]:
+    """Match upcoming events to the platform-wide business-meals-only switch.
+
+    Turning it on narrows access, so events that already have orders keep their setting.
+    Turning it off widens access: schedule events go back to their weekend choice and
+    manual events go back only if this switch is what made them business-only.
+    """
+    events = list(await session.scalars(select(MealEvent).where(
+        MealEvent.pickup_starts_at > now,
+        MealEvent.archived_at.is_(None),
+        MealEvent.booking_policy != "legacy",
+        MealEvent.status.not_in([MealEventStatus.CANCELLED, MealEventStatus.COMPLETED]),
+    ).order_by(MealEvent.id).with_for_update()))
+    report = {"updated": 0, "held_for_orders": 0}
+    if not events:
+        return report
+    if enabled:
+        ordered = set(await session.scalars(select(Order.meal_event_id).where(
+            Order.meal_event_id.in_([event.id for event in events]),
+        ).distinct()))
+        targets = []
+        for event in events:
+            if event.business_only:
+                continue
+            if event.id in ordered:
+                report["held_for_orders"] += 1
+                continue
+            if meal_pickup_slots(event):
+                targets.append(event)
+    else:
+        flipped = {audit.aggregate_id for audit in await session.scalars(select(AdminAudit).where(
+            AdminAudit.action == BUSINESS_MEALS_ONLY_ACTION,
+            AdminAudit.aggregate_id.in_([event.id for event in events]),
+        )) if (audit.data or {}).get("after", {}).get("business_only")}
+        templates = {template.id: template for template in await session.scalars(select(MealScheduleTemplate).where(
+            MealScheduleTemplate.id.in_({event.schedule_template_id for event in events if event.schedule_template_id}),
+        ))}
+        targets = []
+        for event in events:
+            if not event.business_only:
+                continue
+            template = templates.get(event.schedule_template_id)
+            if template is not None:
+                weekday = meal_service_date(event).weekday()
+                if weekday in (5, 6) and weekend_modes(template)[weekday] == "business":
+                    continue
+            elif event.id not in flipped:
+                continue
+            targets.append(event)
+    for event in targets:
+        before = {"business_only": event.business_only, "same_day_preparation_minutes": event.same_day_preparation_minutes,
+                  "allow_cash_payment": event.allow_cash_payment}
+        event.business_only = enabled
+        if enabled:
+            event.same_day_preparation_minutes = None
+            event.allow_cash_payment = False
+        session.add(AdminAudit(
+            actor_id=actor_id, action=BUSINESS_MEALS_ONLY_ACTION, aggregate_type="meal_event", aggregate_id=event.id,
+            data={"before": before, "after": {"business_only": enabled, "same_day_preparation_minutes": event.same_day_preparation_minutes,
+                                              "allow_cash_payment": event.allow_cash_payment}},
+        ))
+        report["updated"] += 1
+    return report

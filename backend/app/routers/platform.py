@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import Field
 from sqlalchemy import select
@@ -64,12 +66,18 @@ async def update_platform(body: PlatformUpdate, admin: User = Depends(require_ad
     if 'public_information' in body.model_fields_set:
         await preserve_published_policy(session, body.public_information, admin.id)
     row.value = {**body.model_dump(exclude={"reason", "expected_version"}), "_version": version + 1}
-    for field in ('support_phone', 'delivery_phone', 'public_information', 'meal_order_notice', 'business_meal_cash_payment', 'business_meal_online_payment'):
+    for field in ('support_phone', 'delivery_phone', 'public_information', 'meal_order_notice', 'business_meal_cash_payment', 'business_meal_online_payment', 'meals_business_only'):
         if field not in body.model_fields_set:
             row.value = {**row.value, field: previous[field]}
     row.updated_by_id = admin.id
+    business_only_report = None
+    if row.value["meals_business_only"] != previous["meals_business_only"]:
+        from ..meal_schedules import apply_business_meals_only
+        business_only_report = await apply_business_meals_only(session, row.value["meals_business_only"], admin.id, datetime.now(timezone.utc))
     session.add(AdminAudit(actor_id=admin.id, action="platform.settings_updated", aggregate_type="system_setting", aggregate_id=PLATFORM_KEY,
-                           reason=body.reason, data={"previous": previous, "current": row.value}))
+                           reason=body.reason, data={"previous": previous, "current": row.value,
+                                                     **({"business_meals_only_events": business_only_report} if business_only_report else {})}))
     await session.commit()
     return {**PlatformSettings.model_validate(row.value).model_dump(), "version": version + 1,
+            **({"business_meals_only_events": business_only_report} if business_only_report else {}),
             **sales_capabilities(settings), "meal_cutoff_time": "20:00", "timezone": "Asia/Taipei"}
