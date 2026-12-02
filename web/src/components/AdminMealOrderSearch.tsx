@@ -18,6 +18,7 @@ import "./AdminMealFilters.css";
 import { displayOrderNumber } from "../lib/order-number";
 import { OrderToneLegend, OrderToneTag, hiddenUnpaidMealsNote, orderToneClass } from "./OrderTone";
 import { MealDateCards } from "./AdminDateQuickPicks";
+import { mealItemSummary } from "../lib/meal-order-items";
 
 const pageSize = 20;
 const emptyFilters = { search: "", date_from: "", date_to: "", meal_period: "all", pickup_time: "", payment_status: "", fulfillment_status: "", invoice_status: "", review_status: "all", work_queue: "all", cash_uncollected: "" };
@@ -122,7 +123,7 @@ function MealOperationOrder({ item }: { item: MealAdminOrderItem }) {
     {order.pickup_address && <p>取餐地址：{order.pickup_address}</p>}
     {order.kitchen_note && <p>餐點備註：{order.kitchen_note}</p>}
     <p>餐具：{order.needs_utensils ? "需要餐具" : "不需要餐具"}</p>
-    <p>{order.items.map((meal) => `${meal.meal_name} × ${meal.quantity}`).join("、")}</p>
+    <p>{mealItemSummary(order.items)}</p>
     <div className="operation-state"><OrderStatusBadge kind="payment" status={order.payment_status} label={order.payment_status === "expired" && !order.cancelled_at ? "付款逾期" : undefined} /><MealFulfillmentBadge order={order} /><OrderStatusBadge kind="invoice" status={order.invoice_status} /></div>
     {item.invoice_failure_hint && <p className="form-error invoice-failure-hint">{item.invoice_failure_hint}</p>}
     {cancellation && <p className="meal-order-review-status">{reviewLabels[cancellation.status]}{cancellation.status === "pending" && "，訂單尚未取消"}</p>}

@@ -128,6 +128,7 @@ for (const channel of ['regular', 'group', 'meal_preorder']) for (const width of
 for (const route of ['/admin?section=orders', '/admin/meals']) {
   test(`${route} 管理員現場便當以相同流程改量`, async t => {
     const { page, state, visit } = await fixture(t, { channel: 'meal_preorder', role: 'admin', width: 390, paymentMethod: 'cash_on_pickup', path: route }); await visit();
+    if (route === '/admin/meals') await page.getByText('隔離白米（主食：紫米飯） × 1、隔離紅豆（主食：紫米飯） × 2', { exact: true }).waitFor();
     const dialog = await openEditor(page); await dialog.getByLabel('隔離白米數量', { exact: true }).selectOption('2'); await preview(page, dialog);
     await dialog.getByRole('button', { name: '確認修改', exact: true }).click(); await page.locator('.order-quantity-amendment [role="status"]').waitFor();
     assert.equal(state.order.payment_method, 'cash_on_pickup'); assert.equal(state.order.amount_total, 320); assert.equal(state.writes.length, 1);
