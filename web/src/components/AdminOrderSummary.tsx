@@ -1,6 +1,6 @@
-import { ArrowClockwise } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { ArrowClockwise, CaretRight } from "@phosphor-icons/react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Fragment, useEffect, useState } from "react";
 
 import { useAuth } from "../context/AuthContext";
 import { useAdminPanelAccess } from "../lib/admin-panel-access";
@@ -11,12 +11,14 @@ import {
   orderSummaryStatusLabels,
   orderSummaryStatusOptions,
   orderSummaryParameters,
+  type OrderSummaryDetailKind,
   type OrderSummaryFilters,
   type OrderSummaryReport,
 } from "../lib/order-summary";
 import { channelMatchesCategory, orderCategoryLabels } from "../lib/order-category";
 import { DataState, LoadingLines } from "./Shared";
 import { OrderSummaryPrint } from "./OrderSummaryPrint";
+import { OrderSummaryRowDetail } from "./OrderSummaryRowDetail";
 import "./AdminOrderSummary.css";
 
 const pageSize = 25;
@@ -24,9 +26,11 @@ const privateQueryKeys = [["admin-order-summary"]] as const;
 const periodLabels = { today: "今天", week: "本週", month: "本月" } as const;
 const weekdays = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
 const formatCount = (value: number) => new Intl.NumberFormat("zh-TW").format(value);
+const expandKey = (kind: OrderSummaryDetailKind, key: string) => `${kind}:${key}`;
 
 export function AdminOrderSummary() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const isAdmin = user?.user_role === "admin";
   const access = useAdminPanelAccess(privateQueryKeys);
   const [draft, setDraft] = useState<OrderSummaryFilters>(() => ({
@@ -36,6 +40,7 @@ export function AdminOrderSummary() {
   const [preset, setPreset] = useState<keyof typeof periodLabels | "">("today");
   const [offset, setOffset] = useState(0);
   const [formError, setFormError] = useState("");
+  const [expanded, setExpanded] = useState<string[]>([]);
   const parameters = new URLSearchParams({
     ...orderSummaryParameters(filters),
     limit: String(pageSize),
@@ -62,6 +67,7 @@ export function AdminOrderSummary() {
   const showCategoryBreakdown = (report.data?.categories.length || 0) > 1;
   const showChannelBreakdown = (report.data?.channels.length || 0) > 1;
   const compactProducts = !showCategoryBreakdown && !showChannelBreakdown;
+  const columnCount = 3 + Number(showCategoryBreakdown) + Number(showChannelBreakdown);
   const applyPreset = (mode: keyof typeof periodLabels) => {
     const next = { ...draft, ...financePeriodPreset(mode), search: draft.search.trim() };
     setDraft(next); setFilters(next); setPreset(mode); setOffset(0); setFormError("");
@@ -122,15 +128,16 @@ export function AdminOrderSummary() {
     {formError && <p className="form-error" id="order-summary-date-error" role="alert">{formError}</p>}
     <div className="admin-order-summary-result-heading">
       <div><p>{filters.dateBasis === "pickup" ? "取餐日期" : "下單日期"}：{filters.startsOn} 至 {filters.endsOn}</p><p>{[orderCategoryLabels[filters.orderCategory], filters.salesChannel !== "all" && orderSummaryChannelLabels[filters.salesChannel], orderSummaryStatusLabels[filters.status], filters.category, filters.search].filter(Boolean).join(" · ")}</p></div>
-      <button className="button button-quiet" type="button" disabled={report.isFetching} onClick={() => void report.refetch()}><ArrowClockwise size={18} />{report.isFetching && !report.isPending ? "更新中…" : "更新"}</button>
+      <button className="button button-quiet" type="button" disabled={report.isFetching} onClick={() => { void report.refetch(); void queryClient.invalidateQueries({ queryKey: ["admin-order-summary", user.id, "details"] }); }}><ArrowClockwise size={18} />{report.isFetching && !report.isPending ? "更新中…" : "更新"}</button>
     </div>
     <OrderSummaryPrint key={user.id} access={access} filters={filters} userId={user.id} disabled={report.isFetching || report.isError || !report.data} />
     <div aria-busy={report.isFetching}>
       {report.isPending ? <LoadingLines count={5} /> : report.isError ? <DataState kind="error" title="訂單彙整無法讀取" detail={report.error.message} onAction={() => void report.refetch()} /> : report.data && <>
-        <dl className="admin-order-summary-metrics" aria-label="查詢結果統計">
+        <dl className={`admin-order-summary-metrics${report.data.summary.addon_quantity ? " has-addons" : ""}`} aria-label="查詢結果統計">
           <div><dt>訂單數</dt><dd>{formatCount(report.data.summary.order_count)}<span>筆</span></dd></div>
           <div><dt>品項數量</dt><dd>{formatCount(report.data.summary.quantity)}</dd></div>
           <div><dt>品項種類</dt><dd>{formatCount(report.data.summary.product_count)}<span>種</span></dd></div>
+          {Boolean(report.data.summary.addon_quantity) && <div><dt>加購份數</dt><dd>{formatCount(report.data.summary.addon_quantity ?? 0)}<span>份</span></dd></div>}
         </dl>
         {filters.orderCategory === "meal" && report.data.summary.business_order_count !== undefined && <dl className="admin-order-summary-statuses admin-order-summary-booking-types" aria-label="有效訂單分類">
           <div><dt>會餐</dt><dd>{formatCount(report.data.summary.business_order_count)} 筆</dd></div>
@@ -150,7 +157,18 @@ export function AdminOrderSummary() {
           <section className="admin-order-summary-products" aria-labelledby="order-summary-products-heading">
             <div className="admin-order-summary-result-heading"><h2 id="order-summary-products-heading">商品明細</h2><p role="status">共 {formatCount(report.data.products.total)} 種品項</p></div>
             {report.data.products.total === 0 ? <DataState title="沒有符合條件的品項" detail="查詢結果為 0 種品項。" /> : <>
-              <div className="admin-order-summary-table-wrap" role="region" tabIndex={0} aria-label="商品明細表格"><table className={`admin-order-summary-product-table${compactProducts ? " compact" : ""}`}><thead><tr>{showChannelBreakdown && <th scope="col">銷售類型</th>}{showCategoryBreakdown && <th scope="col">品類</th>}<th scope="col">品項</th><th scope="col">訂單數</th><th scope="col" aria-sort="descending">數量／單位</th></tr></thead><tbody>{report.data.products.items.map((row) => <tr key={row.key}>{showChannelBreakdown && <td>{orderSummaryChannelLabels[row.sales_channel]}</td>}{showCategoryBreakdown && <td>{row.category}</td>}<th scope="row">{row.name}</th><td>{formatCount(row.order_count)}</td><td>{formatCount(row.quantity)} {row.unit}</td></tr>)}</tbody></table></div>
+              <div className="admin-order-summary-table-wrap" role="region" tabIndex={0} aria-label="商品明細表格"><table className={`admin-order-summary-product-table${compactProducts ? " compact" : ""}`}><thead><tr>{showChannelBreakdown && <th scope="col">銷售類型</th>}{showCategoryBreakdown && <th scope="col">品類</th>}<th scope="col">品項</th><th scope="col">訂單數</th><th scope="col" aria-sort="descending">數量／單位</th></tr></thead><tbody>{[
+                ...report.data.products.items.map((row) => ({ kind: "product" as const, key: row.key, name: row.name, unit: row.unit, quantity: row.quantity, order_count: row.order_count, channel: orderSummaryChannelLabels[row.sales_channel], category: row.category })),
+                ...(report.data.addons ?? []).map((row) => ({ kind: "addon" as const, key: row.key, name: row.name, unit: "份", quantity: row.quantity, order_count: row.order_count, channel: "—", category: "加購" })),
+              ].map((row) => {
+                const id = expandKey(row.kind, row.key);
+                const open = expanded.includes(id);
+                const detailId = `order-summary-detail-${row.kind}-${encodeURIComponent(row.key).replace(/%/g, "")}`;
+                return <Fragment key={id}>
+                  <tr className={[row.kind === "addon" && "order-summary-addon-row", open && "is-expanded"].filter(Boolean).join(" ") || undefined}>{showChannelBreakdown && <td>{row.channel}</td>}{showCategoryBreakdown && <td>{row.category}</td>}<th scope="row"><button className="order-summary-row-toggle" type="button" aria-expanded={open} aria-controls={open ? detailId : undefined} onClick={() => setExpanded(open ? expanded.filter((value) => value !== id) : [...expanded, id])}><CaretRight size={16} aria-hidden="true" /><span>{row.name}</span>{row.kind === "addon" && <span className="order-summary-addon-badge">加購</span>}</button></th><td>{formatCount(row.order_count)}</td><td>{formatCount(row.quantity)} {row.unit}</td></tr>
+                  {open && <tr className="order-summary-detail-row"><td colSpan={columnCount}><OrderSummaryRowDetail access={access} filters={filters} userId={user.id} kind={row.kind} rowKey={row.key} name={row.name} unit={row.unit} id={detailId} /></td></tr>}
+                </Fragment>;
+              })}</tbody></table></div>
               <nav className="admin-pagination" aria-label="商品明細分頁"><button className="button button-quiet" type="button" disabled={offset === 0 || report.isFetching} onClick={() => setOffset(Math.max(0, offset - pageSize))}>上一頁</button><span>第 {Math.floor(offset / pageSize) + 1}／{Math.ceil(report.data.products.total / pageSize)} 頁 · 共 {formatCount(report.data.products.total)} 種</span><button className="button button-quiet" type="button" disabled={offset + pageSize >= report.data.products.total || report.isFetching} onClick={() => setOffset(offset + pageSize)}>下一頁</button></nav>
             </>}
           </section>

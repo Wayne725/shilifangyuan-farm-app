@@ -14,7 +14,8 @@ from ..config import Settings, get_settings
 from ..database import get_session
 from ..integrations.feie import FeieError, configured_region, validate_live_config
 from ..models import AdminAudit, PrintJob, User
-from ..order_summary import SUMMARY_FORMAT_VERSION, OrderSummaryFilters, build_print_summary, print_summary_filters, read_order_summary
+from ..order_summary import (SUMMARY_FORMAT_VERSION, OrderSummaryDetailFilters, OrderSummaryFilters, build_print_summary,
+                             print_summary_filters, read_order_summary, read_order_summary_details)
 from ..printer_worker import wake_printer
 from ..printing import printer_fingerprint, receipt_preview, seal_receipt_content
 from ..recovery_quarantine import require_unheld
@@ -33,6 +34,15 @@ async def get_order_summary(
     session: AsyncSession = Depends(get_session),
 ):
     return await read_order_summary(session, filters)
+
+
+@order_summary_router.get("/order-summary/details")
+async def get_order_summary_details(
+    filters: Annotated[OrderSummaryDetailFilters, Query()],
+    _admin: User = Depends(require_admin), session: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+):
+    return await read_order_summary_details(session, filters, settings)
 
 
 def _print_pages(report: dict, settings: Settings, request_id: str) -> list[str]:

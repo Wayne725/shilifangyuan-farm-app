@@ -45,6 +45,42 @@ export interface OrderSummaryProduct {
   order_count: number;
 }
 
+export interface OrderSummaryAddon {
+  key: string;
+  group_name: string;
+  name: string;
+  quantity: number;
+  order_count: number;
+}
+
+export type OrderSummaryDetailKind = "product" | "addon";
+
+export interface OrderSummaryDetail {
+  kind: OrderSummaryDetailKind;
+  key: string;
+  quantity: number;
+  order_count: number;
+  option_stats: Array<{ group_name: string; options: Array<{ name: string; quantity: number }> }>;
+  lines: Array<{
+    order_id: string;
+    order_number: string;
+    item_id: string;
+    customer_name: string;
+    name: string;
+    unit: string;
+    quantity: number;
+    options: Array<{ group_name: string; name: string }>;
+    meal_booking_type: string;
+    state: "paid" | "pending" | "inactive";
+    pickup_at: string | null;
+    pickup_slot_label: string | null;
+    pickup_location: string | null;
+    contact_phone: string | null;
+  }>;
+}
+
+export const orderSummaryLineStateLabels = { paid: "已付款", pending: "未付款", inactive: "取消／失效" } as const;
+
 export interface OrderSummaryReport {
   starts_on: string;
   ends_on: string;
@@ -64,10 +100,12 @@ export interface OrderSummaryReport {
     pending_business_order_count?: number;
     business_order_count?: number;
     personal_paid_order_count?: number;
+    addon_quantity?: number;
   };
   categories: Array<{ category: string; order_count: number; quantity: number }>;
   channels: Array<{ sales_channel: OrderSummarySalesChannel; order_count: number; quantity: number }>;
   category_options: string[];
+  addons?: OrderSummaryAddon[];
   products: {
     items: OrderSummaryProduct[];
     total: number;

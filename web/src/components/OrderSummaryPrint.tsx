@@ -8,7 +8,7 @@ import "./OrderSummaryPrint.css";
 import { OptionalMark } from "./OptionalMark";
 
 type PrintFilters = ReturnType<typeof orderSummaryParameters> & { include_unpaid_business?: boolean };
-type Totals = { order_count: number; quantity: number; product_count: number; paid_order_count?: number; pending_business_order_count?: number; pending_business_quantity?: number };
+type Totals = { order_count: number; quantity: number; product_count: number; paid_order_count?: number; pending_business_order_count?: number; pending_business_quantity?: number; addon_quantity?: number };
 type Preview = { fingerprint: string; summary: Totals; pages: string[]; page_count: number; filters: PrintFilters; mode: string };
 type Attempt = { request_id: string; fingerprint: string | null; filters: PrintFilters | null };
 type Batch = Attempt & { mode: string; created_at: string; summary: Totals | null; pages: Array<{ id: string; page: number; status: string; last_error: string | null }> };
@@ -162,6 +162,7 @@ export function OrderSummaryPrint({ filters, userId, disabled, access }: { filte
             <p>{preview.summary.order_count} 筆訂單 · {preview.summary.quantity} 份／件 · {preview.summary.product_count} 種品項 · {preview.page_count} 張</p>
             {preview.summary.pending_business_order_count !== undefined && <p>已付款 {preview.summary.paid_order_count || 0} 筆 · 會餐未付款 {preview.summary.pending_business_order_count} 筆</p>}
             {preview.summary.pending_business_quantity !== undefined && <p>未付款會餐小計 {preview.summary.pending_business_quantity} 份</p>}
+            {Boolean(preview.summary.addon_quantity) && <p>加購合計 {preview.summary.addon_quantity} 份（不計入品項數量）</p>}
             {preview.mode === "dry_run" && <p role="status">目前為模擬模式，不會送到出單機。</p>}
             <div className="summary-print-previews">{preview.pages.map((page, index) => <section key={index} aria-label={`第 ${index + 1} 張預覽`}><h3>第 {index + 1} 張</h3><pre>{page}</pre></section>)}</div>
             <button type="button" className="button button-primary" disabled={busy} onClick={() => void send()}>{busy ? "送印中…" : `${preview.mode === "dry_run" ? "確認模擬" : "確認列印"} ${preview.page_count} 張`}</button>

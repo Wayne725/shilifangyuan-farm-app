@@ -149,7 +149,7 @@ async def test_item_grain_avoids_attempt_refund_options_multiplication_and_dedup
     ])
     await c.session.commit()
     result = await read(c)
-    assert result["summary"] == {"order_count": 2, "quantity": 15, "product_count": 3, "paid_order_count": 2, "pending_order_count": 0, "inactive_order_count": 0, "business_order_count": 0, "personal_paid_order_count": 2}
+    assert result["summary"] == {"order_count": 2, "quantity": 15, "product_count": 3, "paid_order_count": 2, "pending_order_count": 0, "inactive_order_count": 0, "business_order_count": 0, "personal_paid_order_count": 2, "addon_quantity": 0}
     same_name = [item for item in result["products"]["items"] if item["name"] == "同名商品"]
     assert [item["quantity"] for item in same_name] == [5, 4]
     assert len({item["key"] for item in same_name}) == 2
@@ -293,8 +293,8 @@ async def test_meal_kitchen_status_matches_print_scope_and_flags_unpaid_personal
 
 async def test_empty_summary_has_zero_counts_and_arrays(summary_context):
     result = await read(summary_context)
-    assert result["summary"] == {"order_count": 0, "quantity": 0, "product_count": 0, "paid_order_count": 0, "pending_order_count": 0, "inactive_order_count": 0, "business_order_count": 0, "personal_paid_order_count": 0}
-    assert result["categories"] == result["channels"] == result["category_options"] == []
+    assert result["summary"] == {"order_count": 0, "quantity": 0, "product_count": 0, "paid_order_count": 0, "pending_order_count": 0, "inactive_order_count": 0, "business_order_count": 0, "personal_paid_order_count": 0, "addon_quantity": 0}
+    assert result["categories"] == result["channels"] == result["category_options"] == result["addons"] == []
     assert result["products"] == {"items": [], "total": 0, "limit": 25, "offset": 0}
 
 
@@ -329,7 +329,7 @@ async def test_report_uses_a_bounded_number_of_aggregate_queries(summary_context
     finally:
         event.remove(engine, "before_cursor_execute", collect)
     report_queries = [query for query in queries if "FROM order_items" in query]
-    assert 0 < len(report_queries) <= 6
+    assert 0 < len(report_queries) <= 7
     assert result["summary"]["quantity"] == sum(range(1, 51))
 
 

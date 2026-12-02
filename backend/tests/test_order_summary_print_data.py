@@ -40,7 +40,8 @@ async def test_pickup_date_uses_taiwan_boundaries_and_stored_start_fallback(summ
     assert report["summary"]["order_count"] == 3
     result = await build_print_summary(c.session, OrderSummaryFilters(**PARAMS, order_category="meal", date_basis="pickup"))
     assert result["summary"] == {"order_count": 3, "quantity": 22, "product_count": 1,
-                                 "paid_order_count": 3, "pending_business_order_count": 0, "pending_business_quantity": 0}
+                                 "paid_order_count": 3, "pending_business_order_count": 0, "pending_business_quantity": 0,
+                                 "addon_quantity": 0}
     legacy_report = await read(c, order_category="meal")
     assert legacy_report["date_basis"] == "order"
     assert legacy_report["summary"]["quantity"] == 127
@@ -81,7 +82,7 @@ async def test_print_summary_requires_confirmed_payment_and_authoritative_active
     for status in ["all", "active", "pending", "inactive", "paid"]:
         result = await build_print_summary(c.session, OrderSummaryFilters(**PARAMS, status=status))
         assert result["filters"]["status"] == "paid"
-        assert result["summary"] == {"order_count": 4, "quantity": 8, "product_count": 1}
+        assert result["summary"] == {"order_count": 4, "quantity": 8, "product_count": 1, "addon_quantity": 0}
         assert result["source_versions"] == sorted(
             [{"id": order.id, "revision": 1} for order in expected], key=lambda row: row["id"],
         )
@@ -111,7 +112,8 @@ async def test_print_summary_groups_complete_options_without_multiplication_and_
     filters = OrderSummaryFilters(**PARAMS, order_category="meal", search="主餐", limit=1, offset=999)
     result = await build_print_summary(c.session, filters)
     assert result["summary"] == {"order_count": 5, "quantity": 18, "product_count": 2,
-                                 "paid_order_count": 5, "pending_business_order_count": 0, "pending_business_quantity": 0}
+                                 "paid_order_count": 5, "pending_business_order_count": 0, "pending_business_quantity": 0,
+                                 "addon_quantity": 0}
     assert [row["quantity"] for row in result["products"]] == [11, 7]
     assert len({row["key"] for row in result["products"]}) == 2
     assert result["products"][0]["variants"] == [
@@ -139,12 +141,12 @@ async def test_print_summary_applies_general_channel_category_and_literal_search
     result = await build_print_summary(c.session, OrderSummaryFilters(
         **PARAMS, order_category="general", category="加工品", search="100%_",
     ))
-    assert result["summary"] == {"order_count": 2, "quantity": 6, "product_count": 2}
+    assert result["summary"] == {"order_count": 2, "quantity": 6, "product_count": 2, "addon_quantity": 0}
     assert {row["quantity"] for row in result["products"]} == {2, 4}
     result = await build_print_summary(c.session, OrderSummaryFilters(
         **PARAMS, order_category="general", sales_channel="group", category="加工品", search="100%_",
     ))
-    assert result["summary"] == {"order_count": 1, "quantity": 4, "product_count": 1}
+    assert result["summary"] == {"order_count": 1, "quantity": 4, "product_count": 1, "addon_quantity": 0}
 
 
 async def test_empty_print_summary_is_json_serializable_and_normalizes_filters(summary_context):
@@ -152,8 +154,8 @@ async def test_empty_print_summary_is_json_serializable_and_normalizes_filters(s
     result = await build_print_summary(summary_context.session, filters)
     assert result == {
         "filters": {**PARAMS, "date_basis": "order", "sales_channel": "all", "order_category": "all", "status": "paid", "search": "", "category": ""},
-        "summary": {"order_count": 0, "quantity": 0, "product_count": 0},
-        "products": [], "notes": [], "source_versions": [],
+        "summary": {"order_count": 0, "quantity": 0, "product_count": 0, "addon_quantity": 0},
+        "products": [], "addons": [], "notes": [], "source_versions": [],
     }
 
 

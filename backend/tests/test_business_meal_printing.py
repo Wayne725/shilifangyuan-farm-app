@@ -184,15 +184,20 @@ async def test_meal_print_summary_includes_only_active_eligible_business_and_sep
     report = await build_print_summary(c.session, filters)
     assert report['filters']['include_unpaid_business'] is True
     assert report['summary'] == {
-        'order_count': 4, 'quantity': 16, 'product_count': 3, 'paid_order_count': 2,
-        'pending_business_order_count': 2, 'pending_business_quantity': 9,
+        'order_count': 4, 'quantity': 16, 'product_count': 1, 'paid_order_count': 2,
+        'pending_business_order_count': 2, 'pending_business_quantity': 9, 'addon_quantity': 0,
     }
     assert {row['id'] for row in report['source_versions']} == {paid.id, online.id, cash.id, confirmed.id}
-    assert [(item['payment_status'], item['quantity']) for item in report['products']] == [
-        ('pending', 9), ('paid', 5), ('all', 2),
-    ]
+    assert [item['quantity'] for item in report['products']] == [16]
+    assert all('meal_booking_type' not in item and 'payment_status' not in item for item in report['products'])
     pages = ''.join(format_summary_pages(report, '2030-01-02 10:00:00', 'synthetic'))
     assert '已付款＋會餐未付款' in pages and '未付款會餐小計 9 份' in pages
+    assert '已付款 2 筆／會餐未付款 2 筆' in pages and '會餐｜' not in pages
+    split_legacy = await build_print_summary(c.session, filters, format_version=4)
+    assert split_legacy['summary']['product_count'] == 3 and 'addon_quantity' not in split_legacy['summary']
+    assert [(item['payment_status'], item['quantity']) for item in split_legacy['products']] == [
+        ('pending', 9), ('paid', 5), ('all', 2),
+    ]
     paid_only_legacy = await build_print_summary(c.session, filters, format_version=3)
     assert paid_only_legacy['summary']['quantity'] == 7
     assert 'pending_business_quantity' not in paid_only_legacy['summary']

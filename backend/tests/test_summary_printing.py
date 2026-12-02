@@ -160,7 +160,7 @@ async def test_summary_preview_only_confirmed_paid_uncancelled_and_no_customer_f
     cancelled_fulfillment.paid_at = NOW
     await c.session.commit()
     data = await preview(c, status="active")
-    assert data["summary"] == {"order_count": 1, "quantity": 4, "product_count": 1}
+    assert data["summary"] == {"order_count": 1, "quantity": 4, "product_count": 1, "addon_quantity": 0}
     assert data["filters"]["status"] == "paid"
     assert data["mode"] == "dry_run" and data["page_count"] == len(data["pages"])
     rendered = "".join(data["pages"])
@@ -209,7 +209,7 @@ async def test_summary_existing_pending_batch_preserves_frozen_layout(summary_pr
     c = summary_print_context
     order = await paid_order(c)
     await create_batch(c)
-    original_report = await build_print_summary(c.session, OrderSummaryFilters(**PARAMS))
+    original_report = await build_print_summary(c.session, OrderSummaryFilters(**PARAMS), format_version=1)
     original_receipts = []
     for job in await c.session.scalars(select(PrintJob).where(PrintJob.kind == "summary")):
         job.content = seal_receipt_content(
