@@ -47,6 +47,7 @@ from ..models import (
 from ..recovery_work import outbox_is_held, outbox_work_held
 from ..schemas import (
     AdminActionReason,
+    MealAdminOrderItem,
     PickupLocationCreate,
     RETAIL_PICKUP_CONFLICT,
     OrderRead,
@@ -204,9 +205,11 @@ class AdminOrderRead(OrderRead):
     contact_phone_status: Literal["available", "missing", "unavailable"] = "missing"
     invoice_followup_reason: InvoiceFollowupReason | None = Field(default=None, exclude_if=lambda reason: reason is None)
     invoice_failure_hint: str | None = Field(default=None, exclude_if=lambda hint: hint is None)
+    meal: MealAdminOrderItem | None = Field(default=None, exclude_if=lambda meal: meal is None)
 
 
-def admin_order_read(order: Order, settings: Settings, invoice_followup_reason: InvoiceFollowupReason | None = None) -> AdminOrderRead:
+def admin_order_read(order: Order, settings: Settings, invoice_followup_reason: InvoiceFollowupReason | None = None,
+                     meal: dict | None = None) -> AdminOrderRead:
     from .orders import order_read
 
     phone = None
@@ -230,6 +233,7 @@ def admin_order_read(order: Order, settings: Settings, invoice_followup_reason: 
         **data.model_dump(), customer_name=order.user.display_name if order.user else order.customer_name_snapshot or "現場客人",
         contact_phone=phone, contact_phone_status=phone_status,
         invoice_followup_reason=invoice_followup_reason, invoice_failure_hint=invoice_failure_hint(order),
+        meal=meal,
     )
 
 
@@ -317,18 +321,26 @@ async def search_admin_orders(
         selectinload(Order.user),
         selectinload(Order.cancellation_requests),
         selectinload(Order.amendments), selectinload(Order.payment_attempts),
-        selectinload(Order.items), selectinload(Order.group_campaign),
+        selectinload(Order.items).selectinload(OrderItem.selected_options), selectinload(Order.group_campaign),
         selectinload(Order.meal_event), selectinload(Order.invoice),
         selectinload(Order.fulfillment).selectinload(OrderFulfillment.shipment),
     ).order_by(Order.created_at.desc(), Order.id.desc()).offset(offset).limit(limit)
     if followup is None:
-        orders = await session.scalars(page_query)
-        items = [admin_order_read(order, settings) for order in orders]
+        rows = [(order, None) for order in await session.scalars(page_query)]
     else:
         reason = case(*[(condition, code) for code, condition in followup.items()])
-        rows = await session.execute(page_query.add_columns(reason))
-        items = [admin_order_read(order, settings, invoice_followup_reason=code) for order, code in rows]
+        rows = list(await session.execute(page_query.add_columns(reason)))
+    meals = await _meal_details(session, [order for order, _ in rows], settings)
+    items = [admin_order_read(order, settings, invoice_followup_reason=code, meal=meals.get(order.id)) for order, code in rows]
     return AdminOrderPage(items=items, total=total or 0, limit=limit, offset=offset)
+
+
+async def _meal_details(session: AsyncSession, orders: list[Order], settings: Settings) -> dict[str, dict]:
+    from .meals import meal_admin_order_items
+
+    meal_orders = [order for order in orders if order.sales_channel == SalesChannel.MEAL_PREORDER
+                   and order.user and order.meal_event and order.fulfillment and order.contact_email]
+    return {order.id: item for order, item in zip(meal_orders, await meal_admin_order_items(session, meal_orders, settings))}
 
 
 @operations_router.get("/v1/admin/today")

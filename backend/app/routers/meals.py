@@ -1304,11 +1304,16 @@ async def admin_search_meal_orders(
     settings: Settings = Depends(get_settings),
 ) -> MealAdminOrderPage:
     orders, total = await search_meal_orders(session, filters)
+    return MealAdminOrderPage(items=await meal_admin_order_items(session, orders, settings),
+                              total=total, limit=filters.limit, offset=filters.offset)
+
+
+async def meal_admin_order_items(session: AsyncSession, orders: list[Order], settings: Settings) -> list[dict]:
     from ..invoice_number_alerts import invoice_failure_hint
     from ..meal_line_reminders import latest_line_messages, line_identities, reach_status
     identities = await line_identities(session, [order.user_id for order in orders])
     messages = await latest_line_messages(session, [order.id for order in orders])
-    return MealAdminOrderPage(items=[{
+    return [{
         "order": await _meal_order_read(session, order, True, settings=settings),
         "customer_name": order.user.display_name,
         "customer_email": order.contact_email,
@@ -1316,7 +1321,7 @@ async def admin_search_meal_orders(
         "line_status": reach_status(identities.get(order.user_id)),
         "line_last_message": messages.get(order.id),
         "invoice_failure_hint": invoice_failure_hint(order),
-    } for order in orders], total=total, limit=filters.limit, offset=filters.offset)
+    } for order in orders]
 
 
 @meals_router.get("/v1/admin/meal-operations-summary", response_model=MealOperationsSummary)

@@ -33,7 +33,9 @@ import {
   shipmentStatusLabel,
 } from "../lib/labels";
 import { formatMealDate, formatMealDateTime } from "../lib/meal-time";
-import type { Order } from "../lib/types";
+import type { MealAdminOrderItem, Order } from "../lib/types";
+import { AdminMealOrderInfo } from "../components/AdminMealOrderInfo";
+import { AdminLineReminder } from "../components/AdminLineReminder";
 
 type InvoiceFollowupReason = "business_date" | "issuance" | "void";
 
@@ -43,6 +45,7 @@ interface AdminOrder extends Order {
   contact_phone_status: "available" | "missing" | "unavailable";
   invoice_followup_reason?: InvoiceFollowupReason;
   invoice_failure_hint?: string;
+  meal?: MealAdminOrderItem;
 }
 
 interface AdminOrderPage {
@@ -256,6 +259,7 @@ function AdminOrdersPanel({ adminId, q, queue, initialOrderId, orderAccess }: {
         <article key={order.id} className={orderToneClass(order) || undefined}>
           <div className="operation-title">
             <OrderToneTag order={order} />
+            {order.meal?.order.pickup_number && <span className="meal-pickup-number">取餐號碼 {order.meal.order.pickup_number}</span>}
             <span>{order.sales_channel === "meal_preorder"
               ? `${orderCategoryLabels.meal} · 下單日 ${formatMealDate(order.created_at)}`
               : `${orderSearchCategories[order.sales_channel === "group" ? "group" : "daily"]} · ${formatDate(order.created_at)}`}</span>
@@ -272,6 +276,7 @@ function AdminOrdersPanel({ adminId, q, queue, initialOrderId, orderAccess }: {
               <div><dt>公司名稱</dt><dd>{order.invoice_buyer_name || "未提供"}</dd></div>
             </>}
           </dl>
+          {order.meal && <AdminMealOrderInfo item={order.meal} />}
           <div className="operation-state">
             {order.meal_booking_type === "business" && <span className="status-chip">會餐{order.payment_followup_required ? " · 未付款待追蹤" : ""}</span>}
             {(order.invoice_followup_reason || order.invoice_followup_required) && <span className="status-chip">
@@ -285,6 +290,7 @@ function AdminOrdersPanel({ adminId, q, queue, initialOrderId, orderAccess }: {
             {order.sales_channel !== "meal_preorder" && order.shipment && <span className="system-state"><Truck size={16} />{shippingChannelLabels[order.shipment.channel]} · {shipmentStatusLabel(order.shipment.status)}</span>}
           </div>
           {order.invoice_failure_hint && <p className="form-error invoice-failure-hint">{order.invoice_failure_hint}</p>}
+          {order.meal && <AdminLineReminder item={order.meal} />}
           {order.invoice_followup_reason && <InvoiceFollowupAction reason={order.invoice_followup_reason} invoice={order.invoice} />}
           <InvoiceTaxSummary variant="card" items={order.items} memberTaxExempt={order.member_tax_exempt_snapshot} shippingFee={order.sales_channel === "meal_preorder" ? undefined : order.shipment?.shipping_fee} taxAmount={order.tax_amount} invoiceTax={order.invoice_tax} invoiceStatus={order.invoice_status} />
           <AdminOrderAction
