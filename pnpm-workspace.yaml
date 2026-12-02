@@ -4,3 +4,4 @@ packages:
 overrides:
   "seroval@<1.6.11": "1.6.11"
   "source-map-js@<1.2.2": "1.2.2"
+  "terser@<5.51.3": "5.51.3"
