@@ -21,7 +21,7 @@ function order(overrides = {}) {
     items: [{ offering_id: meal.id, meal_id: meal.meal_id, meal_name: meal.meal_name, product_name: meal.meal_name, quantity: 2, unit_price: 100, unit_label: '份', subtotal: 200, tax_type: 'taxable', selections: [] }], ...overrides };
 }
 
-async function fixture(t, { time = '2030-01-01T10:00:00+08:00', storedOrder = order(), role = 'customer', mealEvent = event, locations = [], pickupResponseDelay = 0, lineLinked = true } = {}) {
+async function fixture(t, { time = '2030-01-01T10:00:00+08:00', storedOrder = order(), role = 'customer', mealEvent = event, locations = [], pickupResponseDelay = 0, lineLinked = true, businessOnline = true, businessCash = true } = {}) {
   const browser = await engine.launch({ headless: true, ...(engine === chromium ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}) });
   t.after(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Taipei', serviceWorkers: 'block' });
@@ -35,7 +35,7 @@ async function fixture(t, { time = '2030-01-01T10:00:00+08:00', storedOrder = or
     if (path === '/v1/meal-checkout/contact') return route.fulfill({ json: { phone: '0912345678' } });
     if (path === '/v1/meal-announcements') return route.fulfill({ json: [] });
     if (path === '/v1/auth/line/status') return route.fulfill({ json: { ready: true, linked: lineLinked, identity_verified: lineLinked, message: '' } });
-    if (path === '/v1/platform') return route.fulfill({ json: { orders_open: true, support_phone: '071234567', delivery_phone: '0912-000-111', closed_message: '' } });
+    if (path === '/v1/platform') return route.fulfill({ json: { orders_open: true, support_phone: '071234567', delivery_phone: '0912-000-111', closed_message: '', business_meal_cash_payment: businessCash, business_meal_online_payment: businessOnline } });
     if (path === '/v1/notifications') return route.fulfill({ json: [] });
     if (path === '/v1/pickup-locations') {
       if (pickupResponseDelay && url.searchParams.get('business_meal') === 'true') await new Promise(resolve => setTimeout(resolve, pickupResponseDelay));
@@ -285,6 +285,42 @@ test('390px會餐可選取餐時付現，重整後保留且不開啟線上付款
   await page.getByText('現金付款・已付款', { exact: true }).waitFor();
   assert.deepEqual(state.errors, []);
   assert.deepEqual(state.unknown, []);
+});
+
+test('390px 會餐未開放線上付款時只能取餐時付現', async t => {
+  const storedOrder = order({ payment_method: 'cash_on_pickup', invoice_handling: 'external', invoice_status: 'external', available_actions: [] });
+  const { page, state } = await fixture(t, { storedOrder, mealEvent: { ...event, allow_cash_payment: false }, businessOnline: false });
+  await page.goto(`${base}/meals/${event.id}?pickup_at=2030-01-02T11%3A30`);
+  await page.getByRole('radio', { name: '會餐（統編報帳）', exact: true }).check();
+  await page.getByText('付款方式：現金付款（取餐時付現・紙本發票）', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('radio', { name: '線上付款（電子發票）', exact: true }).count(), 0);
+  await page.getByRole('button', { name: '增加合成便當', exact: true }).click({ clickCount: 2 });
+  await page.getByRole('combobox', { name: '合成便當 主食', exact: true }).selectOption('rice-0');
+  await page.getByLabel('統一編號', { exact: true }).fill('15989995');
+  const quoted = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/quote'));
+  await page.getByLabel('公司名稱', { exact: true }).fill('隔離單位');
+  assert.equal((await quoted).request().postDataJSON().payment_method, 'cash_on_pickup');
+  await page.getByRole('button', { name: '送出會餐訂單（取餐時付現）', exact: true }).click();
+  await page.getByRole('heading', { name: '現金付款・待取餐時付款', exact: true }).waitFor();
+  assert.equal(state.posts.length, 1);
+  assert.equal(state.posts[0].body.payment_method, 'cash_on_pickup');
+  assert.deepEqual(state.errors, []);
+  assert.deepEqual(state.unknown, []);
+});
+
+test('390px 會餐停收現金時只顯示線上付款', async t => {
+  const { page } = await fixture(t, { mealEvent: { ...event, allow_cash_payment: false }, businessCash: false });
+  await page.goto(`${base}/meals/${event.id}?pickup_at=2030-01-02T11%3A30`);
+  await page.getByRole('radio', { name: '會餐（統編報帳）', exact: true }).check();
+  await page.getByText('付款方式：線上付款（電子發票）', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('radio', { name: '現金付款（取餐時付現・紙本發票）', exact: true }).count(), 0);
+  await page.getByRole('button', { name: '增加合成便當', exact: true }).click({ clickCount: 2 });
+  await page.getByRole('combobox', { name: '合成便當 主食', exact: true }).selectOption('rice-0');
+  await page.getByLabel('統一編號', { exact: true }).fill('15989995');
+  const quoted = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/quote'));
+  await page.getByLabel('公司名稱', { exact: true }).fill('隔離單位');
+  assert.equal((await quoted).request().postDataJSON().payment_method, 'online');
+  await page.getByRole('button', { name: '送出會餐訂單並前往線上付款', exact: true }).waitFor();
 });
 
 test('390px 從日期摘要進入會餐，建單送公司統編與兩份後立即前往線上付款', async t => {

@@ -2,7 +2,7 @@ import re
 from typing import Literal
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,8 +35,16 @@ class PlatformSettings(BaseModel):
     printer_model: str = Field(default="", max_length=80)
     printer_connection: Literal["unknown", "usb", "network", "bluetooth", "browser"] = "unknown"
     kitchen_sound: bool = False
+    business_meal_cash_payment: bool = True
+    business_meal_online_payment: bool = False
     public_information: PublicInformation = Field(default_factory=PublicInformation)
     meal_order_notice: MealOrderNotice = Field(default_factory=MealOrderNotice)
+
+    @model_validator(mode="after")
+    def business_meal_payment_required(self):
+        if not (self.business_meal_cash_payment or self.business_meal_online_payment):
+            raise ValueError("會餐至少要開放一種付款方式")
+        return self
 
     @field_validator("support_phone", "delivery_phone")
     @classmethod
@@ -55,6 +63,11 @@ async def platform_settings(session: AsyncSession, *, lock: bool = False) -> Pla
         query = query.with_for_update(read=True)
     row = await session.scalar(query)
     return PlatformSettings.model_validate(row.value if row else {})
+
+
+async def business_meal_payment_allowed(session: AsyncSession, *, cash: bool) -> bool:
+    settings = await platform_settings(session)
+    return settings.business_meal_cash_payment if cash else settings.business_meal_online_payment
 
 
 async def require_accepting_orders(session: AsyncSession) -> None:

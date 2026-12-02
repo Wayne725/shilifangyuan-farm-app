@@ -17,6 +17,15 @@ def isolated_credential_limits():
     reset_all()
 
 
+@pytest.fixture(autouse=True)
+def business_meal_payment_methods(request, monkeypatch):
+    # Existing business-meal cases cover the online path; payment-setting cases opt out to read the real setting.
+    if request.node.get_closest_marker("business_meal_payment_settings") is None:
+        async def allowed(_session, *, cash):
+            return True
+        monkeypatch.setattr("app.platform_settings.business_meal_payment_allowed", allowed)
+
+
 @pytest.fixture
 async def database_session():
     engine = create_engine("sqlite+aiosqlite:///:memory:")
@@ -34,3 +43,7 @@ def business_hours_clock():
     today = datetime.now(timezone.utc).replace(hour=4, minute=0, second=0, microsecond=0)
     with time_machine.travel(today, tick=True):
         yield
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "business_meal_payment_settings: read the real business-meal payment settings")

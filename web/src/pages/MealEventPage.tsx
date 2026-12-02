@@ -113,7 +113,10 @@ function MealEventOrder({ eventId, initialPickupAt }: { eventId: string; initial
   const businessOnly = event.data?.business_only === true;
   const mealBookingType = businessOnly ? "business" : draft.mealBookingType || "standard";
   const business = mealBookingType === "business";
-  const cashBusiness = business && draft.businessCash === true;
+  const businessCashAllowed = platform.data?.business_meal_cash_payment !== false;
+  const businessOnlineAllowed = platform.data?.business_meal_online_payment === true;
+  const businessPaymentChoice = businessCashAllowed && businessOnlineAllowed;
+  const cashBusiness = business && businessCashAllowed && (!businessOnlineAllowed || draft.businessCash === true);
   const paymentMethod = cashBusiness ? "cash_on_pickup" as const : "online" as const;
   const [couponInput, setCouponInput] = useState("");
   const [couponCode, setCouponCode] = useState("");
@@ -656,7 +659,8 @@ function MealEventOrder({ eventId, initialPickupAt }: { eventId: string; initial
           {contactEmailError && <p id="meal-contact-email-error" className="form-error" role="alert">請輸入有效的聯絡 Email</p>}
           <label className="field"><span>聯絡電話</span><input type="tel" required autoComplete="tel" maxLength={40} value={contactPhone} aria-invalid={contactPhoneError} aria-describedby={contactPhoneError ? "meal-contact-phone-error" : undefined} onBlur={() => setTouched(current => ({ ...current, phone: true }))} onChange={event => setPhoneInput({ userId: user?.id || "", value: event.target.value })} /></label>
           {contactPhoneError && <p id="meal-contact-phone-error" className="form-error" role="alert">請輸入完整手機號碼或含區碼的市話</p>}
-          {business && <fieldset className="meal-booking-type meal-business-payment" disabled={checkout.isPending}>
+          {business && !businessPaymentChoice && <p className="meal-business-payment">付款方式：{cashBusiness ? "現金付款（取餐時付現・紙本發票）" : "線上付款（電子發票）"}</p>}
+          {business && businessPaymentChoice && <fieldset className="meal-booking-type meal-business-payment" disabled={checkout.isPending}>
             <legend>付款方式</legend>
             <label className={!cashBusiness ? "selected" : ""}><input type="radio" name="meal-payment-method" checked={!cashBusiness} onChange={() => setDraft(current => ({ ...current, businessCash: undefined }))} />線上付款（電子發票）</label>
             <label className={cashBusiness ? "selected" : ""}><input type="radio" name="meal-payment-method" checked={cashBusiness} onChange={() => setDraft(current => ({ ...current, businessCash: true }))} />現金付款（取餐時付現・紙本發票）</label>

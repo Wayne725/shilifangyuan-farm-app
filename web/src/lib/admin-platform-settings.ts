@@ -14,6 +14,8 @@ interface SettingsFields {
   printer_model: string;
   printer_connection: "unknown" | "browser" | "usb" | "network" | "bluetooth";
   kitchen_sound: boolean;
+  business_meal_cash_payment: boolean;
+  business_meal_online_payment: boolean;
   public_information: PublicInformation;
   meal_order_notice: MealOrderNoticeSettings;
 }
@@ -40,6 +42,8 @@ const defaults: SettingsFields = {
   printer_model: "",
   printer_connection: "unknown",
   kitchen_sound: false,
+  business_meal_cash_payment: true,
+  business_meal_online_payment: false,
   public_information: emptyPublicInformation,
   meal_order_notice: { enabled: false, title: "訂購須知", message: "" },
 };
@@ -54,6 +58,8 @@ function fieldsFrom(value?: PlatformSettings): SettingsFields {
     printer_model: value?.printer_model ?? defaults.printer_model,
     printer_connection: value?.printer_connection ?? defaults.printer_connection,
     kitchen_sound: value?.kitchen_sound ?? defaults.kitchen_sound,
+    business_meal_cash_payment: value?.business_meal_cash_payment ?? defaults.business_meal_cash_payment,
+    business_meal_online_payment: value?.business_meal_online_payment ?? defaults.business_meal_online_payment,
     public_information: value?.public_information ?? defaults.public_information,
     meal_order_notice: value?.meal_order_notice ?? defaults.meal_order_notice,
   };
