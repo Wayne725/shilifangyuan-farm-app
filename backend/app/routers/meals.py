@@ -873,7 +873,7 @@ async def quote_meal_order(
     quantities: dict[str, int] = {}
     seen: set[tuple[str, tuple[str, ...]]] = set()
     for requested in body.items:
-        key = (requested.offering_id, tuple(sorted(requested.option_ids)) if business else ())
+        key = (requested.offering_id, tuple(sorted(requested.option_ids)))
         if key in seen:
             raise HTTPException(status_code=422, detail="相同便當和選項請合併份數")
         seen.add(key)

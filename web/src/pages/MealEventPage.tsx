@@ -174,7 +174,7 @@ function MealEventOrder({ eventId, initialPickupAt }: { eventId: string; initial
   const selectionLines = activeOfferings.flatMap(offering => {
     const quantity = quantities[offering.id] || 0;
     if (!quantity) return [];
-    const portions = business ? currentDraft.portionSelections?.[offering.id] : undefined;
+    const portions = currentDraft.portionSelections?.[offering.id];
     const groups = offering.option_groups.filter(group => group.is_active);
     const grouped = new Map<string, { optionIds: string[]; quantity: number; valid: boolean }>();
     for (const selection of portions || [selections[offering.id] || {}]) {
@@ -505,10 +505,10 @@ function MealEventOrder({ eventId, initialPickupAt }: { eventId: string; initial
                   </div>
                   {quantity > 0 && offering.option_groups.some((group) => group.is_active) && (
                     <div className="meal-option-groups">
-                      {business && quantity > 1 && <label className="check-field"><input type="checkbox"
+                      {quantity > 1 && <label className="check-field"><input type="checkbox"
                         checked={Boolean(currentDraft.portionSelections?.[offering.id])}
                         onChange={() => togglePortions(offering.id, quantity)} />每份分開選</label>}
-                      {(business ? currentDraft.portionSelections?.[offering.id] : undefined)
+                      {currentDraft.portionSelections?.[offering.id]
                         ? currentDraft.portionSelections?.[offering.id].map((selection, index) => <fieldset key={index} className="meal-option-group">
                           <legend>第 {index + 1} 份</legend>
                           {offering.option_groups.filter(group => group.is_active).map(group => {
@@ -517,7 +517,7 @@ function MealEventOrder({ eventId, initialPickupAt }: { eventId: string; initial
                             return <div className="field" key={group.id}><span>{group.name}{group.min_selections > 0 && `（${selectionRule(group)}）`}</span>
                               {group.max_selections === 1 ? <select aria-label={`${offering.meal_name} 第 ${index + 1} 份 ${group.name}`} value={selected[0] || ""}
                                 onChange={event => changeOption(offering.id, group, event.target.value, index, true)}>
-                                <option value="">請選擇</option>
+                                <option value="">{group.min_selections > 0 ? "請選擇" : "不選擇"}</option>
                                 {choices.map(option => <option key={option.id} value={option.id}>{option.name}{option.price_delta !== 0 && `（${option.price_delta > 0 ? "+" : "−"}${formatMoney(Math.abs(option.price_delta))}）`}</option>)}
                               </select> : <div className="meal-option-list">
                                 {choices.map(option => <button className={selected.includes(option.id) ? "selected" : ""} key={option.id}
