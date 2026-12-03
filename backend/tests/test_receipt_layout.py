@@ -94,3 +94,23 @@ def test_every_receipt_text_line_prints_at_double_height(kind):
     lines = [line for line in content.split("<BR>") if line.strip("-")]
     assert lines and all(any(tag in line for tag in ("<L>", "<CB>")) for line in lines)
     assert "-" * 32 in content.split("<BR>")
+
+
+def test_addons_print_bold_with_quantity_and_a_total_line():
+    tea = "飲品加購：經典檸檬茶冷泡瓶"
+    content = format_receipt(sample_receipt(amount_total=670, items=[
+        {"name": "豐蔬盒", "quantity": 2, "unit_price": 180, "subtotal": 360, "options": ["豐蔬盒客製化：蛋奶素", tea]},
+        {"name": "谷香雞", "quantity": 1, "unit_price": 130, "subtotal": 130, "options": ["主食選擇：紫米飯"]},
+        {"name": "滿血雞", "quantity": 1, "unit_price": 180, "subtotal": 180, "options": [tea]},
+    ]))
+    plain = receipt_preview(content)
+    assert "<L><BOLD>  ＋加購 經典檸檬茶冷泡瓶 × 2</BOLD></L>" in content
+    assert "<L><BOLD>  ＋加購 經典檸檬茶冷泡瓶 × 1</BOLD></L>" in content
+    assert "<RIGHT><L><BOLD>加購 經典檸檬茶冷泡瓶 共 3 份</BOLD></L></RIGHT>" in content
+    assert tea not in plain
+    assert "  豐蔬盒客製化：蛋奶素" in plain and "  主食選擇：紫米飯" in plain
+    assert plain.index("共 4 份") < plain.index("加購 經典檸檬茶冷泡瓶 共 3 份") < plain.index("付款方式")
+
+
+def test_receipt_without_addons_has_no_addon_lines():
+    assert "加購" not in receipt_preview(format_receipt(sample_receipt()))
