@@ -49,9 +49,12 @@ async function fixture(t, { time = '2030-01-01T10:00:00+08:00', storedOrder = or
       const summary = { order_count: 1, quantity: 2, product_count: 1, paid_order_count: 0, pending_order_count: 1, inactive_order_count: 0, pending_business_order_count: 1 };
       if (path.endsWith('/print-preview')) return route.fulfill({ json: { fingerprint: 'synthetic-summary',
         summary: { ...summary, pending_business_quantity: 2 }, filters: { ...filters, include_unpaid_business: filters.order_category === 'meal' },
-        pages: ['已付款＋會餐未付款\n會餐 · 未付款 · 合成便當 2份'], page_count: 1, mode: 'dry_run' } });
-      return route.fulfill({ json: { ...filters, summary, categories: [{ category: '便當', order_count: 1, quantity: 2 }], channels: [{ sales_channel: 'meal_preorder', order_count: 1, quantity: 2 }], category_options: ['便當'], products: { items: [{ key: 'business-pending', name: meal.meal_name, unit: '份', quantity: 2, order_count: 1, sales_channel: 'meal_preorder', category: '便當', meal_booking_type: 'business', payment_status: 'pending' }], total: 1, offset: 0, limit: 25 } } });
+        pages: [`已付款＋會餐未付款\n已付款 0 筆／會餐未付款 1 筆\n未付款會餐小計 2 份\n2 份 × ${meal.meal_name}`], page_count: 1, mode: 'dry_run' } });
+      return route.fulfill({ json: { ...filters, summary, categories: [{ category: '便當', order_count: 1, quantity: 2 }], channels: [{ sales_channel: 'meal_preorder', order_count: 1, quantity: 2 }], category_options: ['便當'], products: { items: [{ key: 'business-pending', name: meal.meal_name, unit: '份', quantity: 2, order_count: 1, sales_channel: 'meal_preorder', category: '便當' }], total: 1, offset: 0, limit: 25 } } });
     }
+    if (path === '/v1/admin/order-summary/details') return route.fulfill({ json: { kind: 'product', key: 'business-pending', quantity: 2, order_count: 1, option_stats: [],
+      lines: [{ order_id: 'business-order', order_number: 'B-0001', item_id: 'business-item', customer_name: '隔離買家', name: meal.meal_name, unit: '份', quantity: 2, options: [],
+        meal_booking_type: 'business', state: 'pending', pickup_at: event.pickup_starts_at, pickup_slot_label: null, pickup_location: event.location, contact_phone: '0912345678' }] } });
     if (path === '/v1/admin/platform') return route.fulfill({ json: { kitchen_sound: false } });
     if (path === '/v1/admin/printers/status') return route.fulfill({ json: { enabled: false, dry_run: true, status: 'disabled' } });
     if (path === '/v1/admin/printers/jobs') return route.fulfill({ json: { items: [], total: 0 } });
@@ -440,9 +443,16 @@ test('便當彙總直接預覽未付款會餐及份數小計', async t => {
   await products.getByRole('rowheader', { name: meal.meal_name, exact: true }).waitFor();
   assert.equal(await products.getByText('會餐 · 未付款', { exact: true }).count(), 0, '畫面上的商品明細不再分會餐與付款狀態');
   assert.equal(await page.getByRole('checkbox', { name: '列印時含未付款會餐', exact: true }).count(), 0);
+  await products.getByRole('button', { name: meal.meal_name, exact: true }).click();
+  const detail = page.getByRole('region', { name: `${meal.meal_name}訂單明細`, exact: true });
+  const line = detail.getByRole('list', { name: '組成訂單', exact: true }).getByRole('listitem');
+  await line.getByText('會餐', { exact: true }).waitFor();
+  await line.getByText('未付款', { exact: true }).waitFor();
+  assert.equal(new URLSearchParams(state.reads.find(path => path.includes('/details?'))?.split('?')[1]).get('status'), 'kitchen');
   await page.getByRole('button', { name: '列印彙總單', exact: true }).click();
   await page.getByText('已付款訂單及未付款會餐，均須未取消', { exact: true }).waitFor();
-  await page.getByText('未付款會餐小計 2 份', { exact: true }).waitFor();
+  await page.getByText('未付款會餐小計 2 份', { exact: true }).first().waitFor();
+  assert.equal(await page.getByText(/會餐 · 未付款 ·|會餐｜/).count(), 0, '列印單品項不再依會餐與付款狀態拆列');
   if (process.env.BROWSER_SCREENSHOT_DIR) {
     await page.screenshot({ path: `${process.env.BROWSER_SCREENSHOT_DIR}/meal-summary-unpaid-390.png` });
   }

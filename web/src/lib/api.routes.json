@@ -84,6 +84,7 @@
   "GET /v1/admin/membership/admissions",
   "GET /v1/admin/order-search",
   "GET /v1/admin/order-summary",
+  "GET /v1/admin/order-summary/details",
   "GET /v1/admin/order-summary/print-jobs",
   "GET /v1/admin/order-summary/print-jobs/{request_id}",
   "GET /v1/admin/order-summary/print-preview",

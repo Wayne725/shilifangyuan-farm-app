@@ -16,6 +16,7 @@
 .admin-order-summary-result-heading > div > p + p { margin-top: 6px; color: var(--ink-soft); }
 .admin-order-summary-result-heading > .button { flex-shrink: 0; }
 .admin-order-summary-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.admin-order-summary-metrics.has-addons { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .admin-order-summary-metrics > div { min-width: 0; padding: 24px 20px; }
 .admin-order-summary-metrics > div + div { border-left: 1px solid var(--line); }
 .admin-order-summary-metrics dt { color: var(--ink-soft); }
@@ -43,6 +44,31 @@
 .admin-order-summary-product-table th[scope="row"] { min-width: 180px; }
 .admin-order-summary-product-table.compact { min-width: 0; }
 .admin-order-summary-product-table.compact th[scope="row"] { min-width: 0; overflow-wrap: anywhere; }
+.admin-order-summary-table-wrap { container-type: inline-size; }
+.order-summary-row-toggle { display: inline-flex; align-items: flex-start; gap: 6px; width: 100%; min-height: 44px; margin: -12px 0; padding: 12px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.order-summary-row-toggle > svg { flex-shrink: 0; margin-top: 0.3em; transition: transform 0.15s; }
+.order-summary-row-toggle[aria-expanded="true"] > svg { transform: rotate(90deg); }
+.order-summary-row-toggle:focus-visible { outline: 2px solid var(--moss-dark); outline-offset: 2px; }
+.order-summary-addon-badge { flex-shrink: 0; padding: 0 6px; border: 1px solid var(--moss-dark); color: var(--moss-dark); font-size: 0.8125rem; line-height: 1.6; }
+.admin-order-summary tr.is-expanded > * { background: var(--paper-light); }
+.admin-order-summary .order-summary-detail-row > td { padding: 0; text-align: left; white-space: normal; background: var(--paper); }
+.admin-order-summary tbody tr.order-summary-detail-row:hover { background: none; }
+.order-summary-detail { position: sticky; left: 0; box-sizing: border-box; width: 100cqw; max-width: 100%; padding: 4px 16px 16px; overflow-wrap: anywhere; }
+.order-summary-detail p { margin: 0; }
+.order-summary-detail-total { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.order-summary-option-stats { display: grid; gap: 6px; margin: 10px 0 0; }
+.order-summary-option-stats dt { font-weight: 600; }
+.order-summary-option-stats dd { margin: 2px 0 0; font-variant-numeric: tabular-nums; }
+.order-summary-detail-orders { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.order-summary-detail-orders > li { display: grid; gap: 4px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); background: var(--paper-light); }
+.order-summary-detail-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.order-summary-detail-head strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+.order-summary-detail-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.order-summary-detail-tags span { padding: 0 6px; border: 1px solid var(--line); font-size: 0.875rem; }
+.order-summary-detail-tags [data-kind="business"], .order-summary-detail-tags [data-state="pending"] { border-color: currentColor; font-weight: 600; }
+.order-summary-detail-meta { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0; color: var(--ink-soft); font-size: 0.9375rem; }
+.order-summary-detail-meta > div { display: flex; gap: 6px; min-width: 0; }
+.order-summary-detail-meta dd { margin: 0; color: var(--ink); }
 .admin-order-summary .admin-pagination { gap: 12px; }
 .admin-order-summary .admin-pagination span { text-align: center; }
 
@@ -55,6 +81,9 @@
   .admin-order-summary-filters { grid-template-columns: minmax(0, 1fr); padding: 16px; }
   .admin-order-summary-filters > .button { width: 100%; }
   .admin-order-summary-metrics > div { padding: 18px 10px; }
+  .admin-order-summary-metrics.has-addons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-order-summary-metrics.has-addons > div:nth-child(odd) { border-left: 0; }
+  .admin-order-summary-metrics.has-addons > div:nth-child(n+3) { border-top: 1px solid var(--line); }
   .admin-order-summary-metrics dt { font-size: 0.9375rem; }
   .admin-order-summary-metrics dd { font-size: 1.625rem; }
   .admin-order-summary-metrics dd span { display: block; margin: 6px 0 0; font-size: 0.875rem; }

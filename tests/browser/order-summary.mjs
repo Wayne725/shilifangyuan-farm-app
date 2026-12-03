@@ -26,12 +26,15 @@ const rows = [
   { key: 'old-rice', order_id: 'old-order', created_on: '2029-12-31', sales_channel: 'regular', state: 'paid', category: category_name, name: '隔離白米前期品項', unit: '袋', quantity: 99 },
 ];
 
-function summarize(query, source = rows) {
-  const filters = {
+function query_filters(query) {
+  return {
     starts_on: query.starts_on, ends_on: query.ends_on, sales_channel: query.sales_channel || 'all',
     date_basis: query.date_basis || 'order', order_category: query.order_category || 'all', status: query.status || 'active', search: query.search || '', category: query.category || '',
   };
-  const matching = source.filter((row) => (filters.date_basis === 'pickup' ? row.pickup_on : row.created_on) >= filters.starts_on
+}
+
+function matching_rows(filters, source) {
+  return source.filter((row) => (filters.date_basis === 'pickup' ? row.pickup_on : row.created_on) >= filters.starts_on
     && (filters.date_basis === 'pickup' ? row.pickup_on : row.created_on) <= filters.ends_on
     && (filters.sales_channel === 'all' || row.sales_channel === filters.sales_channel)
     && (filters.order_category === 'all' || (filters.order_category === 'meal' ? row.sales_channel === 'meal_preorder' : row.sales_channel !== 'meal_preorder'))
@@ -39,7 +42,23 @@ function summarize(query, source = rows) {
       : filters.status === 'kitchen' ? row.state === 'paid' || (row.booking === 'business' && row.state === 'pending')
       : filters.status === 'business' ? row.booking === 'business' && ['paid', 'pending'].includes(row.state) : row.state === filters.status))
     && row.name.includes(filters.search));
+}
+
+const addon_key = (group, name) => JSON.stringify([group, name]);
+
+function summarize(query, source = rows) {
+  const filters = query_filters(query);
+  const matching = matching_rows(filters, source);
   const selected = matching.filter((row) => !filters.category || row.category === filters.category);
+  const addons = new Map();
+  for (const row of selected) {
+    for (const [group, name] of row.options ?? []) {
+      if (!group.includes('加購')) continue;
+      const addon = addons.get(addon_key(group, name)) ?? { key: addon_key(group, name), group_name: group, name, quantity: 0, orders: new Set() };
+      addon.quantity += row.quantity; addon.orders.add(row.order_id);
+      addons.set(addon.key, addon);
+    }
+  }
   const count_orders = (items) => new Set(items.map((row) => row.order_id)).size;
   const quantity = (items) => items.reduce((total, row) => total + row.quantity, 0);
   const grouped = (field) => [...new Set(selected.map((row) => row[field]))].map((value) => {
@@ -62,10 +81,49 @@ function summarize(query, source = rows) {
     summary: { order_count: count_orders(selected), quantity: quantity(selected), product_count: products.length,
       ...Object.fromEntries(['paid', 'pending', 'inactive'].map((state) => [`${state}_order_count`, count_orders(selected.filter((row) => row.state === state))])),
       business_order_count: count_orders(selected.filter((row) => row.booking === 'business' && row.state !== 'inactive')),
-      personal_paid_order_count: count_orders(selected.filter((row) => row.booking !== 'business' && row.state === 'paid')) },
+      personal_paid_order_count: count_orders(selected.filter((row) => row.booking !== 'business' && row.state === 'paid')),
+      addon_quantity: [...addons.values()].reduce((total, row) => total + row.quantity, 0) },
     categories: grouped('category'), channels: grouped('sales_channel'),
     category_options: [...new Set(matching.map((row) => row.category))].sort(),
+    addons: [...addons.values()].toSorted((a, b) => b.quantity - a.quantity).map(({ orders, ...row }) => ({ ...row, order_count: orders.size })),
     products: { items: products.slice(offset, offset + limit), total: products.length, limit, offset },
+  };
+}
+
+function summary_details(query, source) {
+  const filters = query_filters(query);
+  const selected = matching_rows(filters, source).filter((row) => !filters.category || row.category === filters.category);
+  const identity = (row) => JSON.stringify([row.sales_channel, row.category, row.name, row.unit]);
+  const anchor = source.find((row) => row.key === query.key);
+  const picked = query.kind === 'addon'
+    ? selected.filter((row) => (row.options ?? []).some(([group, name]) => addon_key(group, name) === query.key))
+    : selected.filter((row) => anchor && identity(row) === identity(anchor));
+  const total = picked.reduce((sum, row) => sum + row.quantity, 0);
+  const tally = (pairs) => [...pairs.entries()].toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, quantity]) => ({ name, quantity }));
+  let option_stats;
+  if (query.kind === 'addon') {
+    const meals = new Map();
+    for (const row of picked) meals.set(row.name, (meals.get(row.name) ?? 0) + row.quantity);
+    option_stats = [{ group_name: '搭配品項', options: tally(meals) }];
+  } else {
+    const groups = new Map();
+    for (const row of picked) for (const [group, name] of row.options ?? []) {
+      const counts = groups.get(group) ?? new Map();
+      counts.set(name, (counts.get(name) ?? 0) + row.quantity); groups.set(group, counts);
+    }
+    option_stats = [...groups.entries()].map(([group_name, counts]) => {
+      const options = tally(counts), covered = picked.filter((row) => (row.options ?? []).some(([group]) => group === group_name)).reduce((sum, row) => sum + row.quantity, 0);
+      return { group_name, options: covered < total ? [...options, { name: '無', quantity: total - covered }] : options };
+    });
+  }
+  return {
+    kind: query.kind, key: query.key, quantity: total, order_count: new Set(picked.map((row) => row.order_id)).size, option_stats,
+    lines: picked.map((row) => ({
+      order_id: row.order_id, order_number: row.order_number ?? row.order_id, item_id: row.key, customer_name: row.customer ?? '隔離顧客',
+      name: row.name, unit: row.unit, quantity: row.quantity, options: (row.options ?? []).map(([group_name, name]) => ({ group_name, name })),
+      meal_booking_type: row.booking ?? 'standard', state: row.state, pickup_at: row.pickup_at ?? null, pickup_slot_label: null,
+      pickup_location: row.location ?? null, contact_phone: row.phone ?? null,
+    })),
   };
 }
 
@@ -73,7 +131,7 @@ async function fixture(t, { width = 882, role = 'admin', failing = false, orderR
   const browser = await engine.launch({ headless: true, ...(engine === chromium ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}) });
   t.after(() => browser.close());
   const context = await browser.newContext({ viewport: { width, height: 1000 }, timezoneId: 'Asia/Taipei', locale: 'zh-TW', serviceWorkers: 'block', reducedMotion: 'reduce' });
-  const state = { reads: [], summaries: [], orderQueries: [], issueQueries: [], writes: [], unknown: [], errors: [], failing };
+  const state = { reads: [], summaries: [], details: [], orderQueries: [], issueQueries: [], writes: [], unknown: [], errors: [], failing };
   await context.route('**/*', (route) => {
     const request = route.request(), url = new URL(request.url()), path = url.pathname, method = request.method();
     if (url.origin !== base) return route.abort();
@@ -90,6 +148,11 @@ async function fixture(t, { width = 882, role = 'admin', failing = false, orderR
       const query = Object.fromEntries(url.searchParams), report = summarize(query, summaryRows);
       state.summaries.push({ query, report, failed: state.failing });
       return route.fulfill(state.failing ? { status: 503, json: { detail: '隔離匯總服務暫時不可用' } } : { json: report });
+    }
+    if (path === `${summary_path}/details`) {
+      const query = Object.fromEntries(url.searchParams);
+      state.details.push(query);
+      return route.fulfill({ json: summary_details(query, summaryRows) });
     }
     if (path === '/v1/admin/order-search') {
       const query = Object.fromEntries(url.searchParams); state.orderQueries.push(query);
@@ -426,6 +489,89 @@ test('便當有效訂單與廚房單同條件，商品明細不分會餐與付�
   assert.deepEqual(await products.locator('tbody th').allTextContents(), ['谷香雞']);
   await verify_read_only(page, state);
 });
+
+const tea = ['飲品加購', '經典檸檬茶冷泡瓶'];
+const expand_rows = [
+  { key: 'leg-a', order_id: 'order-a', order_number: 'M-0001', customer: '隔離顧客甲', phone: '0912000111', location: '合作社門市', pickup_at: '2030-01-02T04:00:00Z',
+    created_on: '2030-01-02', pickup_on: '2030-01-02', sales_channel: 'meal_preorder', state: 'paid', category: '便當', name: '能量腿', unit: '份', quantity: 19, options: [['主食選擇', '壽司卷'], tea] },
+  { key: 'leg-b', order_id: 'order-b', order_number: 'M-0002', customer: '隔離顧客乙', location: '合作社門市', pickup_at: '2030-01-02T04:30:00Z',
+    created_on: '2030-01-02', pickup_on: '2030-01-02', sales_channel: 'meal_preorder', state: 'paid', category: '便當', name: '能量腿', unit: '份', quantity: 2, options: [['主食選擇', '壽司卷換麵包'], tea] },
+  { key: 'leg-c', order_id: 'order-c', order_number: 'M-0003', customer: '隔離會餐單位', location: '會議室', pickup_at: '2030-01-02T03:30:00Z', booking: 'business',
+    created_on: '2030-01-02', pickup_on: '2030-01-02', sales_channel: 'meal_preorder', state: 'pending', category: '便當', name: '能量腿', unit: '份', quantity: 9, options: [['主食選擇', '壽司卷']] },
+  { key: 'chicken-b', order_id: 'order-b', order_number: 'M-0002', customer: '隔離顧客乙', location: '合作社門市', pickup_at: '2030-01-02T04:30:00Z',
+    created_on: '2030-01-02', pickup_on: '2030-01-02', sales_channel: 'meal_preorder', state: 'paid', category: '便當', name: '谷香雞', unit: '份', quantity: 5, options: [tea] },
+  { key: 'leg-unpaid', order_id: 'order-d', order_number: 'M-0004', customer: '隔離顧客丁',
+    created_on: '2030-01-02', pickup_on: '2030-01-02', sales_channel: 'meal_preorder', state: 'pending', category: '便當', name: '能量腿', unit: '份', quantity: 4, options: [['主食選擇', '壽司卷'], tea] },
+];
+
+for (const width of [882, 390]) {
+  test(`${width}px 商品明細點列展開選項統計與組成訂單，加購獨立成列且不計入便當總數`, { timeout: 40000 }, async (t) => {
+    const { page, state } = await fixture(t, { width, summaryRows: expand_rows });
+    await page.goto(`${base}/admin?section=summary`);
+    await wait_for_summary(page);
+    assert.deepEqual(await summary_values(page), { 訂單數: 3, 品項數量: 35, 品項種類: 2, 加購份數: 26 });
+    const products = page.getByRole('region', { name: '商品明細表格', exact: true });
+    assert.deepEqual(await products.locator('tbody th').allTextContents(), ['能量腿', '谷香雞', '經典檸檬茶冷泡瓶加購']);
+    assert.deepEqual(await products.locator('tbody tr').evaluateAll((items) => items.map((row) => row.lastElementChild.textContent)), ['30 份', '5 份', '26 份']);
+    await page.getByRole('status').getByText('共 2 種品項', { exact: true }).waitFor();
+    assert.equal(state.details.length, 0, '展開前不能讀取明細');
+
+    const leg = products.getByRole('button', { name: '能量腿', exact: true });
+    await leg.click();
+    assert.equal(await leg.getAttribute('aria-expanded'), 'true');
+    const leg_detail = page.getByRole('region', { name: '能量腿訂單明細', exact: true });
+    await leg_detail.getByText('共 3 筆訂單 · 30 份', { exact: true }).waitFor();
+    assert.deepEqual(state.details.at(-1), { starts_on: '2030-01-02', ends_on: '2030-01-02', date_basis: 'pickup', sales_channel: 'all', order_category: 'meal', status: 'kitchen', category: '', search: '', kind: 'product', key: 'leg-a' });
+    assert.deepEqual(await leg_detail.locator('dl[aria-label="選項統計"] > div').evaluateAll((items) => items.map((item) => `${item.querySelector('dt').textContent}：${item.querySelector('dd').textContent}`)), [
+      '主食選擇：壽司卷 28 份｜壽司卷換麵包 2 份', '飲品加購：經典檸檬茶冷泡瓶 21 份｜無 9 份',
+    ]);
+    const orders = leg_detail.getByRole('list', { name: '組成訂單', exact: true }).getByRole('listitem');
+    assert.equal(await orders.count(), 3);
+    const quantities = await orders.locator('.order-summary-detail-head strong').allTextContents();
+    assert.equal(quantities.reduce((total, text) => total + Number(text.replace(/[^\d]/g, '')), 0), 30, '展開的份數加總要等於該列');
+    const business = orders.filter({ hasText: 'M-0003' });
+    await business.getByText('會餐', { exact: true }).waitFor();
+    await business.getByText('未付款', { exact: true }).waitFor();
+    await business.getByText('會議室', { exact: true }).waitFor();
+    const first = orders.filter({ hasText: 'M-0001' });
+    await first.getByText('主食選擇：壽司卷、飲品加購：經典檸檬茶冷泡瓶', { exact: true }).waitFor();
+    await first.getByText('一般', { exact: true }).waitFor();
+    await first.getByText('已付款', { exact: true }).waitFor();
+    assert.equal(await first.getByRole('link', { name: '0912000111', exact: true }).getAttribute('href'), 'tel:0912000111');
+    assert.match(await first.getByRole('link', { name: 'M-0001', exact: true }).getAttribute('href'), /section=orders/);
+
+    const addon = products.getByRole('button', { name: /^經典檸檬茶冷泡瓶\s*加購$/ });
+    await addon.click();
+    const addon_detail = page.getByRole('region', { name: '經典檸檬茶冷泡瓶訂單明細', exact: true });
+    await addon_detail.getByText('共 2 筆訂單 · 26 份', { exact: true }).waitFor();
+    assert.equal(state.details.at(-1).kind, 'addon');
+    assert.deepEqual(await addon_detail.locator('dl[aria-label="選項統計"] dd').allTextContents(), ['能量腿 21 份｜谷香雞 5 份']);
+    await addon_detail.getByText('搭配：谷香雞', { exact: true }).waitFor();
+    assert.equal(await leg_detail.count(), 1, '可以同時展開多列');
+    for (const region of [leg_detail, addon_detail]) {
+      const box = await region.boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= width + 1, '明細不能超出畫面寬度');
+    }
+    await verify_read_only(page, state);
+    await screenshot(page, `order-summary-${width}-expanded.png`);
+
+    const summary = page.getByRole('region', { name: '訂單品項彙整', exact: true });
+    await summary.getByRole('combobox', { name: '訂單狀態', exact: true }).selectOption('all');
+    await summary.getByRole('button', { name: '查詢', exact: true }).click();
+    await leg_detail.getByText('共 4 筆訂單 · 34 份', { exact: true }).waitFor();
+    assert.equal(state.details.filter((query) => query.status === 'all').length, 2, '篩選改變後展開的明細跟著重查');
+
+    await leg.click();
+    assert.equal(await leg.getAttribute('aria-expanded'), 'false');
+    assert.equal(await leg_detail.count(), 0);
+    await addon_detail.getByRole('link', { name: 'M-0002', exact: true }).first().click();
+    await page.getByRole('heading', { name: '訂單、付款與發票', exact: true }).waitFor();
+    const opened = new URL(page.url()).searchParams;
+    assert.deepEqual([opened.get('section'), opened.get('q'), opened.get('order_id')], ['orders', 'M-0002', 'order-b']);
+    assert.equal(state.orderQueries.at(-1).order_id, 'order-b');
+    await verify_read_only(page, state);
+  });
+}
 
 async function categories_switch_resets(summary, page, state, status) {
   const categories = summary.getByRole('group', { name: '訂單分類', exact: true });

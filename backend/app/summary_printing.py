@@ -84,6 +84,8 @@ def format_summary_pages(report: dict, generated_at: str, request_id: str, *, wi
             result += _lines(f"已付款 {totals.get('paid_order_count', 0)} 筆／會餐未付款 {totals.get('pending_business_order_count', 0)} 筆", width)
             if "pending_business_quantity" in totals:
                 result += _lines(f"未付款會餐小計 {totals['pending_business_quantity']} 份", width)
+        if totals.get("addon_quantity"):
+            result += _lines(f"加購合計 {totals['addon_quantity']} 份（不計入品項數量）", width)
         return result
 
     footer_label = "備餐彙總含會餐未付款" if filters.get("include_unpaid_business") else "依統計時間之已付款訂單彙總"
@@ -127,10 +129,9 @@ def format_summary_pages(report: dict, generated_at: str, request_id: str, *, wi
         for variant in product["variants"]:
             options = _variant_label(variant["options"])
             details += _lines(f"  {variant['quantity']} {product['unit']} × {options}", width)
-        label = product['name']
-        if product.get('meal_booking_type') == 'business':
-            label = f"會餐｜{'未付款' if product.get('payment_status') == 'pending' else '已付款'}｜{label}"
-        section(f"{product['quantity']} {product['unit']} × {label}", details)
+        section(f"{product['quantity']} {product['unit']} × {product['name']}", details)
+    for addon in report.get("addons", []):
+        section(f"{addon['quantity']} 份 × 加購｜{addon['name']}", [])
     for note in report.get("notes", []):
         details = []
         for item in note["items"]:
@@ -149,7 +150,7 @@ def format_summary_pages(report: dict, generated_at: str, request_id: str, *, wi
 
 async def summary_job_is_current(session: AsyncSession, job: PrintJob, settings: Settings) -> bool:
     format_version = job.snapshot.get("format_version", 1)
-    if format_version not in (1, 2, 3, SUMMARY_FORMAT_VERSION):
+    if format_version not in (1, 2, 3, 4, SUMMARY_FORMAT_VERSION):
         return False
     try:
         filters = OrderSummaryFilters.model_validate(job.snapshot.get("filters"))
@@ -187,7 +188,7 @@ def summary_batch_read(jobs: list[PrintJob]) -> dict:
         for value in (
             summary.get("order_count"), summary.get("quantity"), summary.get("product_count"),
             summary.get("paid_order_count", 0), summary.get("pending_business_order_count", 0),
-            summary.get("pending_business_quantity", 0),
+            summary.get("pending_business_quantity", 0), summary.get("addon_quantity", 0),
         )
     ):
         summary = None
